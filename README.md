@@ -17,6 +17,10 @@
 
 点「算法依据」查看本次计算。参阅 [M2 求解和进度](algorithms/INTEGRATION.md)、[A3 历史看板推理](doc/forecast.md)、[A4/A5 时段与 PA3 追问](doc/decision-policy.md)。终评 HTML 使用内置路段子图，在浏览器搜索路线。Live 连接完整的本机服务，3D 第一人称和 2D 地图共享计算结果。
 
+**怎样读建议**　先看预计到口和截止，再看扣除目标预留后还剩几秒。航站楼按整秒计算，必须在截止前到口。入楼前的倒推会保留紧急停留和绕行，入楼后按实际进度计算。点「算法依据」切换客流，可对照未进安检时的同路线压力测试。按 **4** 进入离线咖啡选择页，可核对决定期限和离店期限。
+
+**验证范围**　A3 使用费城机场 PHL 历史看板。B 站提前 20 分钟的 7,848 条留出记录中，模型平均绝对误差为 73.8 秒，沿用最新看板读数为 78.2 秒。该对比衡量看板预测能力。白云机场尚无现场校准，演示没有接入航司值机或托运截止，不能据此推断旅客的准时概率。
+
 运行以下检查需要已安装 Python 开发依赖、前端依赖、Playwright 和 Chrome。启动本机服务后在项目根目录执行。只打开 HTML 演示无需这些软件。
 
 ```sh
@@ -28,6 +32,8 @@ pnpm t2:export --check
 pnpm build
 node tests/show.test.mjs
 node tests/forecast.test.mjs
+node tests/assessment.test.mjs
+node tests/security-queue.test.mjs
 node tests/policy.test.mjs
 node tools/verify-decisions.cjs
 node tools/verify-live.cjs

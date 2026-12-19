@@ -22,6 +22,13 @@ _LOCAL = timezone(timedelta(hours=8))  # Guangzhou operating hours
 _DAY = 24 * 3600
 
 
+def boarding_status(margin_s: int, buffer_min: int) -> Literal["ok", "tight", "late"]:
+    """T2 needs one full second before closing. Exact positive buffers are valid."""
+    if margin_s <= 0:
+        return "late"
+    return "tight" if margin_s < buffer_min * 60 else "ok"
+
+
 class ShopStop(Data):
     """A server-resolved selection. Clients cannot supply shop nodes or hours."""
 
@@ -234,6 +241,7 @@ def solve_itinerary(
     pack: Manifest, version: str, entry: Entry, gate: Gate, step_free: bool, speed: float,
     *, start: datetime, cutoff: datetime | None = None, stops: Sequence[ShopStop] = (),
     buffer_min: int = 0, queue_s: dict[str, int] | None = None, preview: bool = True,
+    exclusive_cutoff: bool = False,
 ) -> tuple[IndoorLeg, Schedule]:
     """Solve for one entrance, ordered controls, requested visits and a gate.
 
@@ -306,9 +314,15 @@ def solve_itinerary(
         speed=speed, step_free=step_free, activities=activities, prefer="time",
         buffer=buffer_min if cutoff is not None else 0, strict_buffer=False,
     )
+    # PAJP accepts a scan exactly at its limit. T2 needs one whole second
+    # before closing, already covered by any positive minute buffer. Keep
+    # the real cutoff for reporting and for replaying the latest entry.
+    scan = deadline if deadline is not None else horizon
+    if exclusive_cutoff and deadline is not None and buffer_min == 0:
+        scan -= 1
     flight = dict(
         process=["gate"], gate=gate.node, international=False, boarding_start=0,
-        scan=deadline if deadline is not None else horizon,
+        scan=scan,
     )
     request = dict(
         journey_id="terminal", revision=0, data_version=version, source=pack.source,
@@ -384,10 +398,12 @@ def solve_itinerary(
                 plan_visits(direct), shops,
             )
             checked += extra
+    margin = deadline - end if deadline is not None else None
+    status = boarding_status(margin, buffer_min) if exclusive_cutoff and margin is not None else result["status"]
     return indoor, Schedule(
-        status=result["status"], plan_version=result["plan_version"],
+        status=status, plan_version=result["plan_version"],
         search_limited=result["search"]["limited"], arrival_at=at(end),
-        margin_s=result["margins_s"]["scan"] if cutoff is not None else None,
+        margin_s=margin,
         elapsed_s=end - start_s, dwell_s=sum(v.duration_s for v in visits),
         opening_wait_s=sum(e["duration_s"] for e in result["events"] if e["kind"] == "opening"),
         visits=visits, excluded=excluded,

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
+from .itinerary import boarding_status
 from .models import Data
 
 if TYPE_CHECKING:
@@ -95,9 +96,9 @@ def arrival_answer(query: "Question", result: "Result | None") -> str | None:
         answer += f"{visits}最晚 {clock(e.latest_full_at)} 进入 T2。"
     elif trip.shops or trip.stops:
         answer += "保留全部停留的入楼时间未能核实。"
-    if (e.latest_flex_at and e.latest_flex_at != e.latest_full_at
-            and not any(s.urgent for s in trip.stops)):
-        answer += f"取消可选停留，最晚 {clock(e.latest_flex_at)} 入楼。"
+    if e.latest_flex_at and e.latest_flex_at != e.latest_full_at:
+        required = "保留紧急停留，" if any(s.urgent for s in trip.stops) else ""
+        answer += f"取消可选停留，{required}最晚 {clock(e.latest_flex_at)} 入楼。"
     elif not e.latest_full_at:
         answer += "请核对行程和营业时间。"
     return answer + "值机和托运截止请另向航司确认，建议为排队波动多留时间。"
@@ -115,7 +116,7 @@ def summary(query: "Question", result: "Result | None") -> dict:
     if not result or not trip:
         return {"planned": False}
     eta = arrival(query, result)
-    margin = int((trip.cutoff_at - eta).total_seconds())
+    margin = math.floor((trip.cutoff_at - eta).total_seconds())
     steps = []
     current = None
     left = query.progress.spent_s if query.progress else None
@@ -136,7 +137,7 @@ def summary(query: "Question", result: "Result | None") -> dict:
         "cutoff": trip.cutoff_at.astimezone(CHINA).isoformat(),
         "buffer_min": trip.buffer_min,
         "margin_s_before_cutoff": margin,
-        "status": "late" if margin < 0 else "tight" if margin < trip.buffer_min * 60 else "ok",
+        "status": boarding_status(margin, trip.buffer_min),
         "steps": steps,
     }
     if query.live:
@@ -183,8 +184,8 @@ def local_answer(query: "Question", result: "Result | None", target: str | None)
             "到达时间还没定也没关系，可以先手动填一个时间试算。"
         )
     eta = arrival(query, result)
-    margin = (trip.cutoff_at - eta).total_seconds()
-    spare = math.floor(margin / 60) - trip.buffer_min
+    margin = math.floor((trip.cutoff_at - eta).total_seconds())
+    spare = (margin - max(1, trip.buffer_min * 60)) // 60
     deadline = trip.cutoff_at.astimezone(CHINA)
     day = "" if eta.date() == deadline.date() else "%m 月 %d 日 "
     when = eta.strftime(day + "%H:%M")
@@ -207,17 +208,17 @@ def local_answer(query: "Question", result: "Result | None", target: str | None)
     pending = {s.kind for s in trip.stops if s.urgent}
     needs_help = any(s.stop_id and s.kind in pending for s in steps)
     if needs_help:
-        risk = "预计晚到" if margin < 0 else "时间紧"
+        risk = "预计赶不上截止" if margin <= 0 else "时间紧"
         urgent = risk + "，请先处理紧急需求，并请工作人员协助联系航司。"
     else:
         urgent = (
-            "预计晚到，请立即联系航司确认登机或改签。"
-            if margin < 0
+            "预计无法在截止前到达，请立即联系航司确认登机或改签。"
+            if margin <= 0
             else "时间紧，建议跳过可选停留，直接前往登机口。"
         )
     if query.live and query.live.stage == "已到达登机口":
         return f"你已到达 {trip.gate}。登机截止 {deadline:%H:%M}。" + (
-            urgent if margin < 0 else "请留意登机广播，准备好证件和登机牌。"
+            urgent if margin <= 0 else "请留意登机广播，准备好证件和登机牌。"
         )
     if target:
         stop = 10 if target == "咖啡" else 30

@@ -195,7 +195,7 @@ def respond(session):
     notice += f"暂估停留 {minutes} 分钟，可以改时长或提前结束。"
     if aid:
         notice += "这是演示急救点，请以现场指引为准。"
-    if card["margin_s"] < 0:
+    if card["margin_s"] <= 0:
         notice += "预计会错过登机截止，请联系航司。"
     notice += "点「确认更新」后改走新路线。"
     return {**response, **session.response(), "answer": notice, "priority": info}

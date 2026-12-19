@@ -167,6 +167,8 @@ export type Decision = {
   ready?: number;
   packing?: number;
   question: string;
+  /** Last instant at which both current fixed-duration choices still hold. */
+  confirmBy?: number;
   /** A common reminder if the passenger doesn't answer. */
   reminder?: number;
 };
@@ -225,16 +227,27 @@ function itinerary(
 function plan(input: DecisionInput, preparation: number) {
   const quotes = input.options.map((o) => itinerary(input, o, preparation));
   const rows = quotes.map((o) => o.row);
-  const feasible = rows.filter((row) => row.feasible);
+  return { rows, quotes, ...rank(rows) };
+}
+
+// Both plans use the same option order. Keep the displayed quote intact,
+// but when no answer can be obtained require both fixed departures to work.
+// A closure can make either departure invalid, including the earlier one.
+function rank(rows: DecisionRow[], packing?: DecisionRow[]) {
+  const feasible = rows
+    .map((row, i) => ({ row, later: packing?.[i] ?? row }))
+    .filter(({ row, later }) => row.feasible && later.feasible);
   // Prefer the longest net rest achieving the buffer. If none can do it,
   // preserve as much of the buffer as possible without missing the flight.
   const best = feasible
-    .filter((row) => row.meetsBuffer)
-    .sort((a, b) => b.minutes - a.minutes || a.eta - b.eta)[0];
+    .filter(({ row, later }) => row.meetsBuffer && later.meetsBuffer)
+    .sort(
+      (a, b) => b.row.minutes - a.row.minutes || a.later.eta - b.later.eta,
+    )[0]?.row;
   const fallback = feasible.sort(
-    (a, b) => a.eta - b.eta || b.minutes - a.minutes,
-  )[0];
-  return { rows, best, fallback, selected: best ?? fallback, quotes };
+    (a, b) => a.later.eta - b.later.eta || b.row.minutes - a.row.minutes,
+  )[0]?.row;
+  return { best, fallback, selected: best ?? fallback };
 }
 
 // Personal Agent experiment. All quantities are seconds, including the cost
@@ -260,20 +273,37 @@ export function valueOfAnswer(
   return { ask: timely && net > 0, timely, net };
 }
 
-// The PA3 alarm is computed on the same suffix as the coffee quote. The
-// discrete choices stay separate from this continuous rest opportunity.
+function intersectWindows(a: TimeWindow[], b: TimeWindow[]) {
+  return a.flatMap((x) =>
+    b
+      .map((y) => ({
+        start: Math.max(x.start, y.start),
+        end: Math.min(x.end, y.end),
+      }))
+      .filter((w) => w.start <= w.end),
+  );
+}
+
+// Waiting for the answer shifts the entire fixed quote, including the walk
+// to the cafe. A later interval after reopening cannot extend this quote.
+function quoteLifetime(p: ReturnType<typeof plan>) {
+  const q = p.quotes.find((x) => x.row === p.selected);
+  if (!q) return 0;
+  const windows = q.row.meetsBuffer ? q.row.windows : q.row.hardWindows;
+  const current = windows.find((w) => w.start <= q.start && q.start <= w.end);
+  return current ? current.end - q.start : 0;
+}
+
+// The continuous opportunity to rest is separate from the fixed quote deadline.
 function alarm(ready: WindowInput, desired: number) {
   const r = solveWindow({ ...ready, desired, hard: true });
   const p = solveWindow({ ...ready, preparation: 180, desired, hard: true });
   // With a closure the two cases can have disjoint safe windows. An earlier
   // alert cannot be assumed safe simply because a later one was safe.
   let reminder: number | undefined;
-  for (const a of r.windows) {
-    for (const b of p.windows) {
-      const end = Math.min(desired, a.end, b.end);
-      if (end >= Math.max(a.start, b.start))
-        reminder = Math.max(reminder ?? -Infinity, end);
-    }
+  for (const w of intersectWindows(r.windows, p.windows)) {
+    const end = Math.min(desired, w.end);
+    if (end >= w.start) reminder = Math.max(reminder ?? -Infinity, end);
   }
   const gain =
     reminder === undefined
@@ -298,7 +328,6 @@ export function decide(input: DecisionInput): Decision {
       : input.preparation === 180
         ? packing
         : plan(input, input.preparation!);
-  const selected = chosen.selected;
   const first = ready.best?.minutes;
   const alternate = packing.best?.minutes;
   const cost = Math.max(0, input.askCost ?? 30);
@@ -328,41 +357,67 @@ export function decide(input: DecisionInput): Decision {
       ? alarm(route.query, desired)
       : undefined;
   const gain = known || !changed ? 0 : (alarmPlan?.gain ?? 0);
-  const reminder = known ? selected?.latestPrep : alarmPlan?.reminder;
+  const reminder = known ? chosen.selected?.latestPrep : alarmPlan?.reminder;
+  const confirmBy =
+    !known && changed && reminder !== undefined
+      ? Math.min(
+          reminder,
+          Math.ceil(input.now) +
+            Math.min(quoteLifetime(ready), quoteLifetime(packing)),
+        )
+      : undefined;
   const { ask, timely, net } = valueOfAnswer(
     gain,
-    (reminder ?? -Infinity) - input.now,
+    (confirmBy ?? -Infinity) - input.now,
     cost,
     delay,
   );
+  const conservative = !known && !ask;
+  const { best, fallback, selected } = conservative
+    ? rank(ready.rows, packing.rows)
+    : chosen;
+  const common =
+    conservative && selected?.minutes
+      ? intersectWindows(
+          selected.windows,
+          packing.rows[ready.rows.indexOf(selected)].windows,
+        )
+      : undefined;
+  const last = common?.at(-1)?.end;
   const reason = known
     ? "已按本次回答重新计算。"
     : !coffee.length
       ? "当前没有可比较的咖啡停留。"
       : !changed
-        ? "两种准备时间下建议相同，无需追问。"
+        ? best
+          ? "两种准备时间下建议相同，无需追问。"
+          : "两种准备时间下均无法留足余量。"
         : reminder === undefined
-          ? "没有共同可用的提醒时段，优先保留直达选择。"
+          ? "没有共同可用的提醒时段。"
           : !timely
-            ? "剩余时间不足以等待回答，先按较早时刻提醒。"
+            ? "剩余时间不足以等待回答。"
             : !ask
               ? "可多休息的时间未超过打扰成本。"
-              : "回答会改变咖啡建议，且来得及在提醒前确认。";
+              : "回答会改变推荐，当前还有时间确认。";
   return {
     rows: chosen.rows,
-    best: chosen.best?.minutes,
-    fallback: chosen.fallback?.minutes,
+    best: best?.minutes,
+    fallback: fallback?.minutes,
     minutes: selected?.minutes,
-    latestPrep: selected?.latestPrep,
-    latestWalk: selected?.latestWalk,
-    windows: selected?.windows ?? [],
+    latestPrep: common ? last : selected?.latestPrep,
+    latestWalk: common ? last : selected?.latestWalk,
+    windows: common ?? selected?.windows ?? [],
+    confirmBy,
     ready: first,
     packing: alternate,
     ask,
     gain,
     cost,
     net,
-    reason,
+    reason:
+      conservative && coffee.length
+        ? reason + "已核对两种准备时间，列表按无需收拾试算。"
+        : reason,
     reminder,
     question: "喝完咖啡后，你还需要 3 分钟收拾行李吗？",
   };

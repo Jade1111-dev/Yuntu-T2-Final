@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import { forecast, type Scenario } from "./forecast";
 import { exitClosure, solveWindow, type Decision } from "./policy";
-import type { Timed } from "../t2/trip";
+import type { Result, Shop, Timed } from "../t2/trip";
+import evaluation from "./phl-evaluation.json";
+import { arrivalBudget, queueStress, securityState } from "./assessment";
 import "./explanation.css";
 
 export type Evidence = {
@@ -38,22 +40,45 @@ type Props = {
   onOpen: (open: boolean) => void;
   disabled?: boolean;
   evidence?: Evidence | null;
+  visits?: Result["schedule"]["visits"];
+  shops?: Shop[];
+  entered?: boolean;
   offline?: { preserved: number; start: number };
   decision?: Decision;
   preparation?: number;
   closure?: boolean;
   onClosure?: (v: boolean) => void;
 };
-export function stamp(seconds: number, offline = false) {
-  return new Date((Math.floor(seconds) + (offline ? 0 : 28800)) * 1000)
-    .toISOString()
-    .slice(11, 19);
+export function stamp(seconds: number, offline = false, base = seconds) {
+  const local = (s: number) => Math.floor(s) + (offline ? 0 : 28800);
+  const date = new Date(local(seconds) * 1000).toISOString();
+  const diff =
+    Math.floor(local(seconds) / 86400) - Math.floor(local(base) / 86400);
+  const prefix =
+    diff === 0
+      ? ""
+      : diff === 1
+        ? "次日 "
+        : diff === -1
+          ? "前日 "
+          : date.slice(5, 10) + " ";
+  return prefix + date.slice(11, 19);
+}
+function balance(b: ReturnType<typeof arrivalBudget>) {
+  if (b.state === "late")
+    return b.margin === 0
+      ? "恰逢截止，无法登机"
+      : "超过截止 " + duration(-b.margin);
+  if (b.slack < 0) return "能赶上，距预留目标还差 " + duration(-b.slack);
+  return b.slack === 0
+    ? "刚好达标，没有额外时间"
+    : "达标后还剩 " + duration(b.slack);
 }
 function duration(s: number) {
   const n = Math.abs(Math.round(s));
   return (
     (s < 0 ? "−" : "") +
-    (n >= 60 ? Math.floor(n / 60) + " 分 " : "") +
+    (n >= 60 ? Math.floor(n / 60) + (n % 60 ? " 分 " : " 分") : "") +
     (n % 60 || !n ? (n % 60) + " 秒" : "")
   );
 }
@@ -94,7 +119,9 @@ export function ClosureSwitch({
   checked,
   set,
   offline = false,
+  now = cutoff,
 }: {
+  now?: number;
   cutoff: number;
   checked: boolean;
   set: (v: boolean) => void;
@@ -108,19 +135,21 @@ export function ClosureSwitch({
         checked={checked}
         onChange={(e) => set(e.currentTarget.checked)}
       />
-      模拟咖啡店出口关闭 {stamp(start, offline).slice(0, 5)}–
-      {stamp(end, offline).slice(0, 5)}
+      模拟咖啡店出口关闭 {stamp(start, offline, now).slice(0, -3)}–
+      {stamp(end, offline, now).slice(0, -3)}
     </label>
   );
 }
 export function Reason({
   policy: p,
+  now,
   offline = false,
 }: {
   policy: Decision;
+  now?: number;
   offline?: boolean;
 }) {
-  const t = (s: number) => stamp(s, offline);
+  const t = (s: number) => stamp(s, offline, now);
   const selected = p.rows.find((r) => r.minutes === p.minutes);
   return (
     <div className="gm-reason">
@@ -145,8 +174,8 @@ export function Reason({
         <p>
           追问最多可多休息 {duration(p.gain)}，打扰成本 {duration(p.cost)}
           ，净收益 {duration(p.net)}。未回答时先按无需整理试算。
-          {p.reminder !== undefined &&
-            "建议在 " + t(p.reminder) + " 前确认是否需要收拾。"}
+          {p.confirmBy !== undefined &&
+            "按当前方案，最晚 " + t(p.confirmBy) + " 确认，超时需重新比较。"}
         </p>
       )}
       {p.latestWalk !== undefined && p.latestPrep !== undefined && (
@@ -216,13 +245,18 @@ export function Explanation(props: Props) {
   const [pending, setPending] = useState(false),
     [error, warn] = useState("");
   const a = useMemo(() => forecast(traffic), [traffic]);
-  const sec = stages.find((s) => s.kind === "security"),
-    reached = !sec || spent >= sec.start + sec.walk_s;
-  const t = (s: number) => stamp(s, !!offline);
+  const { stage: sec, locked: reached, resumed } = securityState(stages, spent);
+  const budget = arrivalBudget(eta, cutoff, buffer);
+  const stress = queueStress(stages, spent, eta, a, props.visits, props.shops);
+  const projected =
+    stress?.eta == null ? undefined : arrivalBudget(stress.eta, cutoff, buffer);
+  const t = (s: number) => stamp(s, !!offline, now);
+  const beforeEntry = spent <= 0 && !props.entered;
+  const selected = decision?.rows.find((r) => r.minutes === decision.minutes);
   const dt = (v?: string | null) =>
     v ? t(Date.parse(v) / 1000) : "无可行时间";
   const latest =
-    offline && !offline.preserved
+    offline && !offline.preserved && beforeEntry
       ? solveWindow({
           now: 0,
           cutoff,
@@ -248,7 +282,7 @@ export function Explanation(props: Props) {
       setPending(false);
     }
   }
-  const margin = Math.floor(cutoff - eta);
+
   return (
     <>
       <button
@@ -288,18 +322,35 @@ export function Explanation(props: Props) {
             </div>
             <div className="gm-summary" aria-live="polite">
               <div>
-                {decision ? "按原计划到达" : "预计到达"} {gate}
-                <b>{t(eta)}</b>
+                {decision ? "原计划到达" : "预计到达"} {gate}
+                <b>{t(budget.arrival)}</b>
               </div>
               <div>
-                {margin >= 0 ? "距截止" : "晚于截止"}
-                <b>{duration(Math.abs(margin))}</b>
+                {budget.margin < 0
+                  ? "晚于截止"
+                  : budget.margin === 0
+                    ? "恰逢截止"
+                    : "距截止"}
+                <b>{duration(Math.abs(budget.margin))}</b>
               </div>
             </div>
+            <div className="gm-balance" data-state={budget.state}>
+              <span>
+                {t(cutoff)} 截止 · 目标提前 {buffer / 60} 分钟
+              </span>
+              <strong>{balance(budget)}</strong>
+            </div>
+            {selected && (
+              <p className="gm-proposed">
+                {decision?.ask ? "按无需收拾试算" : "建议方案"} ·{" "}
+                {choice(selected.minutes)}，{t(selected.eta)} 到口，
+                {balance(arrivalBudget(selected.eta, cutoff, buffer))}。
+              </p>
+            )}
             <section>
               <h3>
                 <Clock3 />
-                安检等待预测 <small>A3 · LightGBM</small>
+                安检用时 <small>A3 · 情景模拟</small>
               </h3>
               <div className="gm-switch">
                 {(["default", "busy"] as const).map((s) => (
@@ -313,36 +364,90 @@ export function Explanation(props: Props) {
                   </button>
                 ))}
               </div>
-              <div className="gm-stats">
-                <div>
-                  P50 中位数<strong>{duration(a.p50_s)}</strong>
+              {sec && sec.queue_s != null && (
+                <div className="gm-stats">
+                  <div>
+                    模拟排队<strong>{duration(sec.queue_s)}</strong>
+                  </div>
+                  <div>
+                    净办理
+                    <strong>{duration(sec.service_s - sec.queue_s)}</strong>
+                  </div>
+                  <div>
+                    {resumed ? "安检续办合计" : "安检合计"}
+                    <strong>{duration(sec.service_s)}</strong>
+                  </div>
                 </div>
-                <div>
-                  P90 保守值<strong>{duration(a.p90_s)}</strong>
-                </div>
-                <div>
-                  安检总用时
-                  <strong>{sec ? duration(sec.service_s) : "—"}</strong>
-                </div>
-              </div>
-              <p>
-                {reached
-                  ? "已进入或完成安检，保留本次进度。"
-                  : pending
-                    ? "正在重新规划…"
-                    : "按 P50 变化量调整模拟排队，另计办理时间。"}
-                {a.delta_s > 0
-                  ? "繁忙比常规多 " + duration(a.delta_s) + "。"
-                  : ""}
-              </p>
+              )}
+              {pending && <p role="status">正在重新规划…</p>}
               {error && <p role="alert">{error}</p>}
-              <details>
-                <summary>{a.label}</summary>
+              {reached ? (
+                <p>
+                  {sec && sec.queue_s == null
+                    ? "已按实际报告更新安检用时，停止叠加预测。"
+                    : sec
+                      ? "已进入或完成安检，保留进度，不再追加排队时间。"
+                      : "当前行程没有待预测的安检。"}
+                </p>
+              ) : (
+                stress && (
+                  <div
+                    className="gm-stress"
+                    data-state={projected?.state ?? "tight"}
+                  >
+                    <strong>
+                      同路线压力测试 · 再排 {duration(stress.extra)}
+                    </strong>
+                    {projected ? (
+                      <p>
+                        {stress.absorbed
+                          ? "等开店抵消 " + duration(stress.absorbed) + "，"
+                          : ""}
+                        预计 {t(projected.arrival)} 到口，{balance(projected)}。
+                        {projected.state !== "ok" &&
+                          "建议减少可选停留并重新规划。"}
+                      </p>
+                    ) : (
+                      <p>
+                        需重新核对「{stress.conflict}」的营业时间，请重新规划。
+                      </p>
+                    )}
+                  </div>
+                )
+              )}
+              <p>
+                参考费城机场 PHL 历史看板，白云 T2 尚无现场校准。
+                {!reached &&
+                  "排队按 P50 差值调整，压力测试另加 P90 与 P50 的差值。"}
+              </p>
+              <details className="gm-sample">
+                <summary>
+                  查看模型误差与数据来源 ·{" "}
+                  {evaluation.rows.toLocaleString("en-US")} 条留出记录
+                </summary>
                 <p>
                   {a.station} 站 ·{" "}
-                  {a.decision_at.slice(0, 16).replace("T", " ")} 当地时间，预测{" "}
-                  {a.horizon_min} 分钟后。最近七次看板读数从新到旧为{" "}
-                  {a.observations_min.join(" / ")} 分钟。
+                  {a.decision_at.slice(0, 16).replace("T", " ")}{" "}
+                  当地时间。最近七次看板从新到旧为{" "}
+                  {a.observations_min.join(" / ")} 分钟。LightGBM 预测{" "}
+                  {a.horizon_min} 分钟后的看板中位数 P50 为 {duration(a.p50_s)}
+                  ，P90 为 {duration(a.p90_s)}。本情景较常规排队增加{" "}
+                  {duration(a.delta_s)}。
+                </p>
+                <p>
+                  {evaluation.first} 至 {evaluation.last}
+                  ，同站、同提前量的平均绝对误差为{" "}
+                  {evaluation.p50_mae_s.toFixed(1)} 秒，沿用最新读数为{" "}
+                  {evaluation.last_reading_mae_s.toFixed(1)} 秒。
+                  {evaluation.days} 天中有 {evaluation.days_lower_mae}{" "}
+                  天模型误差更低。
+                </p>
+                <p>
+                  真实看板值不超过预测 P90 的占比为{" "}
+                  {((evaluation.p90_covered * 100) / evaluation.rows).toFixed(
+                    2,
+                  )}
+                  %。该比例无法推算个人准时登机概率。
                 </p>
                 <p>{a.attribution}</p>
               </details>
@@ -379,7 +484,7 @@ export function Explanation(props: Props) {
                       ? "已保留 " + e.preserved + " 个路段，从当前位置接续。"
                       : ""}
                   </p>
-                  {!e.replanned && (
+                  {beforeEntry && !e.replanned && (
                     <p>
                       最晚入楼 {dt(e.latest_full_at)}，允许放弃可选停留时为{" "}
                       {dt(e.latest_flex_at)}。倒推核验 {e.checked} 次。
@@ -390,11 +495,10 @@ export function Explanation(props: Props) {
                 <p>该行程缺少求解记录，请重新规划。</p>
               )}
               <p>
-                剩余 {duration(Math.max(0, eta - now))} · {t(cutoff)} 截止 ·
-                目标提前 {buffer / 60} 分钟
-                {sec?.queue_s != null
-                  ? " · 预测排队 " + duration(sec.queue_s)
-                  : ""}
+                预计剩余 {duration(Math.max(0, eta - now))}。
+                {!beforeEntry
+                  ? "已入楼，按当前位置计算后续行程。"
+                  : "倒推只考虑登机截止，未核对航司值机或托运截止。"}
               </p>
             </section>
             <section>
@@ -405,13 +509,14 @@ export function Explanation(props: Props) {
               {props.onClosure && (
                 <ClosureSwitch
                   cutoff={cutoff}
+                  now={now}
                   offline
                   checked={!!props.closure}
                   set={props.onClosure}
                 />
               )}
               {decision ? (
-                <Reason policy={decision} offline={!!offline} />
+                <Reason policy={decision} now={now} offline={!!offline} />
               ) : active ? (
                 <p>
                   {active.packing ? "正在收拾行李。" : ""}

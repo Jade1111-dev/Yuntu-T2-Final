@@ -104,6 +104,40 @@ function run(route) {
   assert.equal(act("begin", 1003).spent, 0);
 }
 
+// The coffee panel and a replan pin the visible signed position. Between
+// frames, the clock still runs when entering and leaving that hold.
+{
+  const act = run(liveRoute(null, epoch, standard, false));
+  const start = act("begin", 0);
+  act("speed", 0, { speed: 300 });
+  const open = act("holding", 0.06, { hold: true });
+  assert.equal(open.clock, epoch + 18000);
+  assert.equal(open.spent, 0);
+  const close = act("holding", 0.125, { hold: false });
+  assert.equal(close.clock, epoch + 37500);
+  assert.equal(close.spent, 0);
+  assert.equal(close.eta, start.eta + 37500);
+  const next = act("tick", 0.18);
+  assert.equal(next.clock, epoch + 54000);
+  assert.equal(next.spent, 16.5);
+  act("pause", 0.18);
+  assert.equal(act("holding", 10, { hold: true }).clock, next.clock);
+  assert.equal(act("holding", 11, { hold: false }).spent, next.spent);
+}
+
+// A hold that spans cutoff must stop the clock at the deadline, even if
+// the route would have finished by then without the hold.
+{
+  const cutoff = epoch + 120000;
+  const act = run(liveRoute(null, epoch, standard, false, cutoff));
+  act("begin", 0);
+  const held = act("holding", 121, { hold: true });
+  assert.equal(held.clock, cutoff);
+  assert.equal(held.spent, 0);
+  assert.equal(held.running, false);
+  assert.equal(act("tick", 130).clock, cutoff);
+}
+
 // Stop at the start of the control service, never at the entrance screen.
 // Overshooting the boundary in one frame must delay ETA until return.
 for (const control of ["customs", "security"]) {

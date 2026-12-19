@@ -268,7 +268,15 @@ function App() {
                     : action(step);
   const policy = useMemo(
     () => decision(now, s),
-    [now, s.traffic, s.preparation, s.closure],
+    [
+      now,
+      s.traffic,
+      s.preparation,
+      s.closure,
+      s.running,
+      s.auto,
+      Math.floor(s.wait),
+    ],
   );
   const recommendation = policy.rows.find((r) => r.minutes === policy.best);
   const text = initialView

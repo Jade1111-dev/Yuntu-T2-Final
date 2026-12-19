@@ -1,0 +1,12 @@
+{
+  "station": "B",
+  "horizon_min": 20,
+  "first": "2026-11-01",
+  "last": "2026-12-15",
+  "days": 45,
+  "rows": 7848,
+  "p50_mae_s": 73.8348,
+  "last_reading_mae_s": 78.211,
+  "days_lower_mae": 33,
+  "p90_covered": 7115
+}

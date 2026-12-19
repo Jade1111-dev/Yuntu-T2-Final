@@ -189,7 +189,7 @@ function locate(state: State, spent: number, elapsed: number) {
 
 // Settle wall time at the old speed BEFORE applying any user action. A delayed
 // frame can consume several walks and queues, never time past final arrival.
-function advance(state: State, at: number) {
+function advance(state: State, at: number, pin = state.holding) {
   if (!state.running || state.suspended || at <= state.at) return state;
   const { duration, barrier, departure, cutoff } = state.route;
   const delta = Math.min(
@@ -197,10 +197,10 @@ function advance(state: State, at: number) {
     Math.max(0, (cutoff - departure) / 1000 - state.elapsed),
   );
   const elapsed =
-    state.holding || barrier <= duration
+    pin || barrier <= duration
       ? delta
       : Math.min(delta, duration - state.spent);
-  const spent = state.holding
+  const spent = pin
     ? state.spent
     : Math.min(state.spent + delta, barrier, duration);
   return locate({ ...state, at }, spent, state.elapsed + elapsed);
@@ -227,7 +227,9 @@ export function liveReducer(prev: State, action: Action): State {
     prev.route.cutoff === action.route.cutoff
   )
     return prev;
-  const state = advance(prev, at);
+  // For a drag or confirmation pin the signed position shown at the last
+  // render, but charge the entire interval since then to the running clock.
+  const state = advance(prev, at, prev.holding || action.type === "holding");
   // A model load or an interactive service is presentation time, never
   // passenger delay. Preserve the play/pause and hold choices when it ends.
   if (action.type === "suspend")
@@ -237,9 +239,8 @@ export function liveReducer(prev: State, action: Action): State {
   // frame and a click. Only a new run can move back across the cutoff.
   if (active && route.departure + elapsed * 1000 >= route.cutoff) return state;
   if (action.type === "holding") {
-    // Lock the dot at the visible frame during a drag or confirmation.
-    if (!prev.active || prev.spent >= prev.route.duration) return prev;
-    return { ...prev, holding: action.hold, at };
+    if (!active || spent >= route.duration) return prev;
+    return { ...state, holding: action.hold, at };
   }
   if (action.type === "anchor") {
     // The server has kept the walked prefix. Never rematch by a station

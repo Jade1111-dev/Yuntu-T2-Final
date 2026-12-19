@@ -21,6 +21,7 @@ const {
   CUTOFF,
   BUFFER,
   quotes,
+  decision: compare,
   ended,
 } = await import(
   "data:text/javascript;base64," +
@@ -50,6 +51,16 @@ const {
   assert.equal(frame(cursor).stage.kind, "escalator");
 }
 const decision = jump(initial, "choice");
+{
+  const now = frame(decision).now;
+  const running = { ...decision, running: true, auto: false };
+  assert.equal(clock(compare(now, decision).confirmBy), "14:18:20");
+  assert.equal(compare(now, decision).best, 5);
+  assert.equal(compare(now, running).best, 0);
+  for (let wait = 0; wait <= 6; wait++)
+    assert.equal(compare(now + wait, { ...running, auto: true, wait }).best, 5);
+  assert.equal(compare(now + 9, decision).best, 0);
+}
 assert.equal(clock(frame(initial).now), "13:35:00");
 assert.equal(frame(initial).gate, "B268");
 assert.equal(clock(SWITCH), "14:03:12");

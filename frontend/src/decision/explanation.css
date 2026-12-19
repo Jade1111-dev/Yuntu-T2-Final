@@ -320,3 +320,46 @@ dialog.gm-evidence::backdrop {
 .gm-prepare + .live-coffee-row {
   margin-top: 10px;
 }
+.gm-balance,
+.gm-stress {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #edf5ff;
+  color: #204c88;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.gm-balance {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+  align-items: baseline;
+}
+.gm-balance strong,
+.gm-stress strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.gm-stress p {
+  margin-top: 2px;
+  color: inherit;
+}
+.gm-content .gm-proposed {
+  font-weight: 600;
+  color: #114d9f;
+}
+.gm-content [data-state="tight"] {
+  background: #fff5dc;
+  color: #804909;
+}
+.gm-content [data-state="late"] {
+  background: #fff0ed;
+  color: #a03123;
+}
+.gm-sample[open] {
+  background: #f4f7fc;
+  padding: 4px 12px 10px;
+  border-radius: 10px;
+  margin-top: 6px;
+}

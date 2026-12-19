@@ -23,6 +23,7 @@ import {
 import { gateFloor } from "../indoor/plan";
 import type { AccessLeg } from "./Access";
 import type { useLive } from "./live";
+import { gateRisk } from "./proposalClock";
 import {
   china,
   entrances,
@@ -91,13 +92,9 @@ export function Overview({
   const failures = unavailable
     .map((k) => modes[k as keyof typeof modes]?.label)
     .filter(Boolean);
-  const margin = eta ? (china(settings.cutoff_at) - eta) / 1000 : 0;
-  const late = margin < 0;
-  const status = late
-    ? "late"
-    : margin < settings.buffer_min * 60
-      ? "tight"
-      : "ok";
+  const margin = eta ? Math.floor((china(settings.cutoff_at) - eta) / 1000) : 0;
+  const status = gateRisk(margin, settings.buffer_min);
+  const late = status === "late";
   const canSkipExtras =
     settings.stops?.some(
       (s) => !s.urgent && (s.kind === "cafe" || s.kind === "food"),
@@ -140,9 +137,11 @@ export function Overview({
           <div className="journey-slack" data-status={status}>
             <span>全程约 {mins((eta - departure) / 1000)}</span>
             <b>
-              {late
-                ? "预计晚到 " + mins(-margin)
-                : "剩余 " + Math.floor(margin / 60) + " 分钟"}
+              {margin === 0
+                ? "到达时已截止"
+                : late
+                  ? "预计晚到 " + mins(-margin)
+                  : "剩余 " + Math.floor(margin / 60) + " 分钟"}
             </b>
           </div>
         )}
@@ -403,9 +402,10 @@ export function LiveBar({
   useEffect(() => {setBoard("gate")}, [done, settings.gate, live.seekRevision, closed]);
   const level = gateFloor(settings.gate);
   const current = stages[live.stageIndex];
-  const margin = china(settings.cutoff_at) - live.eta;
-  const late = margin < 0,
-    tight = margin < settings.buffer_min * 60000;
+  const margin = Math.floor((china(settings.cutoff_at) - live.eta) / 1000);
+  const risk = gateRisk(margin, settings.buffer_min);
+  const late = risk === "late",
+    tight = risk !== "ok";
   const label = liveStage(live, leg, current);
   const atStop =
     live.phase === "indoor" &&
@@ -534,15 +534,15 @@ export function LiveBar({
         </div>
         <button className="live-risk" disabled={done} data-tight={tight} onClick={ask}>
           {tight && !done ? <AlertTriangle /> : <Check />}
-          {done ? "提前 " + Math.floor(margin / 60000) + " 分钟到达" : late
-            ? "预计晚 " + mins(-margin / 1000) + " · 查看建议"
+          {done ? "提前 " + Math.floor(margin / 60) + " 分钟到达" : late
+            ? (margin === 0 ? "到达时已截止" : "预计晚 " + mins(-margin)) + " · 查看建议"
             : tight
               ? settings.stops?.some((stop) => stop.urgent)
                 ? "时间紧张 · 联系航司"
                 : "时间紧张 · 优先登机"
               : (live.holding ? "停留中 · " : "") +
                 "余 " +
-                Math.floor(margin / 60000) +
+                Math.floor(margin / 60) +
                 " 分钟"}
         </button>
       </div>}

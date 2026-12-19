@@ -4,7 +4,7 @@ import { gateFloor } from "../indoor/plan";
 import { ApiError } from "../model";
 import type { AccessLeg } from "./Access";
 import type { Position } from "./equipment";
-import { forecast } from "./proposalClock";
+import { forecast, gateRisk } from "./proposalClock";
 import {
   PriorityPlace,
   RouteProposal,
@@ -346,9 +346,11 @@ function Conversation(
 
   const eta =
     live?.eta ?? (result ? Date.parse(result.schedule.arrival_at) : 0);
-  const margin = result
-    ? Math.floor((china(settings.cutoff_at) - eta) / 60000)
+  const seconds = result
+    ? Math.floor((china(settings.cutoff_at) - eta) / 1000)
     : 0;
+  const margin = Math.floor(seconds / 60);
+  const risk = gateRisk(seconds, settings.buffer_min);
   const urgent = preview?.chosen.priority;
   const prompts = urgent
     ? [
@@ -428,13 +430,15 @@ function Conversation(
         </button>
       </header>
       {result && (
-        <div className="chat-status" data-tight={margin < settings.buffer_min}>
+        <div className="chat-status" data-tight={risk !== "ok"}>
           <b>
             {settings.gate} · {gateFloor(settings.gate)}
           </b>
           预计 {time(eta, start)} 抵达
           <strong>
-            {margin < 0 ? "预计晚 " + -margin : "距截止余 " + margin} 分钟
+            {seconds === 0
+              ? "到达时已截止"
+              : (margin < 0 ? "预计晚 " + -margin : "距截止余 " + margin) + " 分钟"}
           </strong>
           {live && <small>当前 · {live.stage}</small>}
         </div>
@@ -444,7 +448,7 @@ function Conversation(
           {!turns.length && !pending && !failure && (
             <div className="chat-welcome">
               {result
-                ? margin < 0
+                ? risk === "late"
                   ? "时间很紧，请先联系航司确认登机或改签。"
                   : "想加一站或换条路线？先看看抵达时间的变化，确认后再更新行程。"
                 : "你好，准备去白云机场吗？可以先聊聊怎么去 T2，或问我在哪里找设施。"}
@@ -701,9 +705,11 @@ function Delay({
               " 进楼，" +
               time(Date.parse(trial.arrival_at), base) +
               " 到登机口。" +
-              (trial.margin_s < 0
-                ? "预计晚到 " + mins(-trial.margin_s) + "。"
-                : "距截止还有 " + Math.floor(trial.margin_s / 60) + " 分钟。") +
+              (trial.margin_s === 0
+                ? "到达时已截止。"
+                : trial.margin_s < 0
+                  ? "预计晚到 " + mins(-trial.margin_s) + "。"
+                  : "距截止还有 " + Math.floor(trial.margin_s / 60) + " 分钟。") +
               (lost.length
                 ? "将跳过 " + lost.map((v) => v.name).join("、") + "。"
                 : "")

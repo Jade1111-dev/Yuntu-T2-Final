@@ -23,6 +23,7 @@ export const START = seconds(data.start),
   CUTOFF = seconds(data.cutoff);
 export const SWITCH = START + data.anchor;
 export const BUFFER = data.buffer * 60;
+const AUTO_CHOICE_SECONDS = 6;
 const sum = (route: Leg[]) => route.reduce((n, leg) => n + leg.duration_s, 0);
 export const options: Coffee[] = [20, 5, 0];
 function leg(stage: Timed): Leg {
@@ -110,13 +111,24 @@ export function branch(
   const { routes } = schedule(s);
   return gate === "B268" ? routes.B268 : routes[coffee];
 }
-export function decision(now: number, s: Conditions = initial) {
+export function decision(
+  now: number,
+  s: Conditions & Partial<Pick<State, "running" | "auto" | "wait">> = initial,
+) {
   const { routes } = schedule({ traffic: s.traffic });
   return decide({
     now: Math.floor(now),
     cutoff: CUTOFF,
     buffer: BUFFER,
     preparation: s.preparation,
+    // A paused simulation spends no virtual time answering. In auto mode the
+    // scripted choice occurs at the end of this countdown, never six seconds
+    // after each individual tick.
+    replyDelay: !s.running
+      ? 0
+      : s.auto
+        ? Math.max(0, AUTO_CHOICE_SECONDS - Math.floor(s.wait ?? 0))
+        : undefined,
     options: options.map((minutes) => {
       const path = routes[minutes],
         index = path.findIndex((step) => step.kind === "shop");
@@ -246,7 +258,7 @@ export function frame(s: State) {
         : s.phase === "delay"
           ? 4
           : s.phase === "choice"
-            ? 6
+            ? AUTO_CHOICE_SECONDS
             : s.phase === "arrived"
               ? 3
               : 2.5;

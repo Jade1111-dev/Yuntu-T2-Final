@@ -15,8 +15,13 @@ export type Forecast = {
   stale?: "progress" | "risk" | "closed";
 };
 
-function risk(margin: number, bufferSeconds: number) {
-  return margin < 0 ? "late" : margin < bufferSeconds ? "tight" : "ok";
+// Match T2's whole-second planner. Exactly at closing is already too late.
+export function gateRisk(marginSeconds: number, bufferMinutes: number) {
+  return marginSeconds < 1
+    ? "late"
+    : marginSeconds < bufferMinutes * 60
+      ? "tight"
+      : "ok";
 }
 
 // Keep the signed quote intact. When the passenger stands still both routes
@@ -31,13 +36,13 @@ export function forecast(
 
   const { clock, eta, cutoff, buffer, quotedSpent, spent } = frame;
   const arrival = eta + quote.delta_s * 1000;
-  const margin = Math.round((cutoff - arrival) / 1000);
+  const margin = Math.floor((cutoff - arrival) / 1000);
   if (clock >= cutoff) return { arrival, margin, stale: "closed" };
   if (quote.action !== "hold" && quote.action !== "resume") {
     if (spent !== quotedSpent || arrival < clock)
       return { arrival, margin, stale: "progress" };
     const changed = (before: number, now: number) =>
-      risk(before, buffer * 60) !== risk(now, buffer * 60);
+      gateRisk(before, buffer) !== gateRisk(now, buffer);
     if (
       changed(quote.margin_s, margin) ||
       changed(quote.margin_s + quote.delta_s, margin + quote.delta_s)

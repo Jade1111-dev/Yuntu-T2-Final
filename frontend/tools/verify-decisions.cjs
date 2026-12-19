@@ -50,23 +50,46 @@ async function player(browser, file, width) {
     page.locator('.offers button[data-best="true"]').getAttribute("data-id");
   const start = await state();
   await click("算法依据");
+  const panel = page.getByRole("dialog", { name: "行程算法依据" });
+  const stress = panel.locator(".gm-stress");
+  assert.match(await stress.innerText(), /2 分 46 秒[\s\S]*14:13:33/);
+  assert.match(await panel.innerText(), /最晚 13:59:00/);
+  assert.match(await panel.locator(".gm-balance").innerText(), /24 分 13 秒/);
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await snapshot("offline-" + width);
+  await panel.locator(".gm-sample summary").click();
+  const sample = await panel.locator(".gm-sample").innerText();
+  assert.match(sample, /7,848/);
+  assert.match(sample, /73.8 秒.*78.2 秒/);
+  assert.match(sample, /90.66%/);
+  await panel.locator(".gm-sample summary").click();
   await click("繁忙客流");
   assert.equal((await state()).eta - start.eta, 298);
   assert.equal((await state()).clock, start.clock);
   assert.equal((await state()).position, start.position);
+  assert.match(await stress.innerText(), /4 分 34 秒[\s\S]*14:20:19/);
   await snapshot("busy-" + width);
   await click("关闭算法依据");
   await page.keyboard.press("4");
   assert.equal(await rec(), "0");
   await click("算法依据");
   assert.equal(await btn("常规客流").isDisabled(), true);
+  assert.equal(await stress.count(), 0);
+  assert.doesNotMatch(await panel.innerText(), /最晚入楼|进入航站楼/);
   await click("关闭算法依据");
   await click("重置行程");
   await page.keyboard.press("4");
   assert.equal(await rec(), "5");
   await snapshot("choice-" + width);
   await click("算法依据");
+  assert.match(
+    await panel.locator(".gm-proposed").innerText(),
+    /14:34:52.*还剩 8 秒/,
+  );
+  assert.match(
+    await panel.locator(".gm-reason").innerText(),
+    /最晚 14:18:20 确认/,
+  );
   await snapshot("reason-" + width);
   await page.getByLabel(/模拟咖啡店出口关闭/).check();
   assert.equal(await rec(), "0");
@@ -104,6 +127,13 @@ async function live(browser) {
   assert.match(proof.latest_full_at, /13:59/);
   const click = (name) => btn(name).click();
   await click("算法依据");
+  const panel = page.getByRole("dialog", { name: "行程算法依据" });
+  assert.match(await panel.innerText(), /最晚入楼 13:59:00/);
+  assert.match(
+    await panel.locator(".gm-stats").innerText(),
+    /7 分[\s\S]*2 分[\s\S]*9 分/,
+  );
+  assert.match(await panel.locator(".gm-stress").innerText(), /2 分 46 秒/);
   await snapshot("plan");
   const traffic = async (name) => {
     const r = get("recalculate");
@@ -138,6 +168,7 @@ async function live(browser) {
   await slider.fill(String(start + 100));
   const before = await state();
   await click("算法依据");
+  assert.doesNotMatch(await panel.innerText(), /最晚入楼/);
   const changed = await traffic("繁忙客流");
   assert.equal(changed.schedule.evidence.queue_s, 718);
   assert.deepEqual(await state(), before);
@@ -197,6 +228,11 @@ async function live(browser) {
   await page.setViewportSize({ width: 390, height: 844 });
   await snapshot("mobile-live");
   await click("算法依据");
+  assert.equal(await panel.locator(".gm-stress").count(), 0);
+  assert.match(
+    await panel.locator(".gm-balance").innerText(),
+    /还差 2 分 52 秒/,
+  );
   await snapshot("mobile-evidence");
   await click("关闭算法依据");
   assert.deepEqual(errors, []);

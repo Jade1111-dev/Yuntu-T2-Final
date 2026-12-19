@@ -105,6 +105,7 @@ function CoffeePanel({
     now: Math.ceil(live.clock / 1000),
     cutoff: cutoff / 1000,
     buffer: reserve,
+    replyDelay: live.running ? undefined : 0,
     preparation,
     options:
       rows?.flatMap((row) =>
@@ -266,10 +267,11 @@ function CoffeePanel({
             </div>
             <ClosureSwitch
               cutoff={cutoff / 1000}
+              now={live.clock / 1000}
               checked={closure}
               set={toggleClosure}
             />
-            <Reason policy={policy} />
+            <Reason policy={policy} now={live.clock / 1000} />
           </details>
         </>
       )}

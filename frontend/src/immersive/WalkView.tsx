@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LocateFixed, LoaderCircle } from "lucide-react";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -21,10 +21,20 @@ export type WalkViewProps = {
   onReady?: () => void;
 };
 
+function matchesStep(previous: WalkStep | undefined, step: WalkStep) {
+  return (
+    previous?.floor === step.floor &&
+    previous.name === step.name &&
+    previous.kind === step.kind &&
+    (previous.path_xy === step.path_xy ||
+      JSON.stringify(previous.path_xy) === JSON.stringify(step.path_xy)) &&
+    previous.yaw === step.yaw
+  );
+}
+
 export function WalkView(props: WalkViewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
-  latest.current = props;
   const [status, showStatus] = useState("正在加载白云 T2 航站楼");
   const [turned, showReset] = useState(false);
   const offset = useRef({ yaw: 0, pitch: 0 });
@@ -33,6 +43,12 @@ export function WalkView(props: WalkViewProps) {
     offset.current.pitch = 0;
     showReset(false);
   }
+  // Commit the step and reset before accepting input on the new floor.
+  // A delayed WebGL frame must never discard a turn the user just made.
+  useLayoutEffect(() => {
+    if (!matchesStep(latest.current.step, props.step)) reset();
+    latest.current = props;
+  });
   function shift(dx: number, dy: number) {
     const o = offset.current;
     o.yaw = angle(o.yaw + dx);
@@ -111,13 +127,7 @@ export function WalkView(props: WalkViewProps) {
         simTime,
       } = latest.current;
       const delta = ms - lastTime;
-      const sameStep =
-        previous?.floor === step.floor &&
-        previous.name === step.name &&
-        previous.kind === step.kind &&
-        (previous.path_xy === step.path_xy ||
-          JSON.stringify(previous.path_xy) === JSON.stringify(step.path_xy)) &&
-        previous.yaw === step.yaw;
+      const sameStep = matchesStep(previous, step);
       const changed =
         !sameStep ||
         progress !== previousProgress ||
@@ -143,7 +153,6 @@ export function WalkView(props: WalkViewProps) {
               easing: "ease-out",
             });
           }
-          if (previous) reset();
         }
         const pose = shape.pose(progress);
         // Keep both the staff member and service equipment in the frame.

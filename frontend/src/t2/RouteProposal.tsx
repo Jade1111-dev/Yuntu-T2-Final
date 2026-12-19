@@ -13,7 +13,7 @@ import {
 import type { Priority, Proposal } from "./Advisor";
 import type { SyntheticEvent } from "react";
 import { time } from "./trip";
-import { forecast, type ProposalFrame } from "./proposalClock";
+import { forecast, gateRisk, type ProposalFrame } from "./proposalClock";
 
 export type Source = { title: string; url?: string; excerpt: string };
 
@@ -189,7 +189,7 @@ export function RouteProposal({
   const { margin, arrival, stale } = forecast(selected, frame);
   const closed = stale === "closed";
   const moved = stale === "progress";
-  const tight = margin < buffer * 60;
+  const tight = gateRisk(margin, buffer) !== "ok";
   const comparing = compared && choices.length > 1;
   const title =
     selected.action === "hold"
@@ -279,11 +279,13 @@ export function RouteProposal({
           {steps(stages, !!selected.priority)}
           <div className="proposal-margin" data-tight={tight}>
             {tight ? <AlertTriangle size={14} /> : <Clock3 size={14} />}
-            {margin < 0
-              ? "预计晚到 " + duration(margin) + "，请尽快联系航司。"
-              : "距登机截止余 " +
-                duration(margin) +
-                (tight ? "，不足预留的 " + buffer + " 分钟。" : "")}
+            {margin === 0
+              ? "到达时已截止，请尽快联系航司。"
+              : margin < 0
+                ? "预计晚到 " + duration(margin) + "，请尽快联系航司。"
+                : "距登机截止余 " +
+                  duration(margin) +
+                  (tight ? "，不足预留的 " + buffer + " 分钟。" : "")}
           </div>
         </>
       )}

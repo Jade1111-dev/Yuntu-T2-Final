@@ -22,7 +22,7 @@ from pydantic import AwareDatetime, Field, ValidationError, field_validator
 from .. import accounts, deepseek, equipment, usage, vision
 from . import advisor, amap, equipment_advice, intent
 from .agent_tools import FacilityKind, Gate as GateCode
-from .forecast import forecast
+from .forecast import Scenario, forecast
 from .itinerary import Schedule, ShopStop, solve_itinerary
 from .models import Data, Edge, Entry, Floor, Gate, Id, Manifest, Node
 
@@ -137,6 +137,11 @@ class Stage(Data):
     walk_s: int
     service_s: int
 
+    @property
+    def interrupted_security(self) -> bool:
+        # History steps carry wait already spent, never airside clearance.
+        return self.kind == "walk" and self.queue_s is not None
+
 
 class Cursor(Data):
     # Only the server may set service progress or a new anchor.
@@ -218,6 +223,26 @@ def xyz(point):
     return [point[0] / SCALE, 0.0, point[1] / SCALE]
 
 
+def security_timing(baseline_s: int, traffic: Scenario) -> tuple[int, int]:
+    """Split the local demo time into handling and queue; transfer only the scenario difference."""
+    # A lane includes at least 60 s handling and at most 7 min of baseline queue.
+    baseline_queue = max(0, min(7 * 60, baseline_s - 60))
+    queue = max(0, baseline_queue + forecast(traffic)["delta_s"])
+    return baseline_s - baseline_queue + queue, queue
+
+
+def security_started(stages: list[Stage], spent_s: int) -> bool:
+    elapsed = 0
+    for stage in stages:
+        elapsed += stage.walk_s
+        if stage.interrupted_security:
+            return True
+        if stage.kind == "security":
+            return stage.queue_s is None or elapsed <= spent_s
+        elapsed += stage.service_s
+    return False
+
+
 def corridor(q, *, lifts_only=False):
     """Build a directed corridor through mandatory controls with a shopping alternative."""
     data = graph()
@@ -249,12 +274,9 @@ def corridor(q, *, lifts_only=False):
     steps = [{**s, **info[s["poi"]]} for s in prefix + pier]
     # Keep the checkpoint's actual handling time separate from its
     # historical board estimate. The route solver charges the queue once.
-    estimate = forecast(q.traffic)
     for step in steps:
         if step["kind"] == "security":
-            handling = max(60, step["service"] - 420)
-            queue = max(0, estimate["p50_s"] + step["service"] - handling - 420)
-            step.update(queue_s=queue, service=handling + queue)
+            step["service"], step["queue_s"] = security_timing(step["service"], q.traffic)
     nodes, edges, labels, checkpoints = {}, [], {}, []
 
     def node(key, floor, pt):
@@ -332,7 +354,7 @@ def plan(q: Trip, *, lifts_only=False, walk_mps: float | None = None, preview: b
     leg, schedule = solve_itinerary(
         pack, version(), pack.entries[0], pack.gates[0], q.step_free,
         walking_speed(q.step_free, walk_mps), start=q.start_at, cutoff=q.cutoff_at,
-        buffer_min=q.buffer_min, stops=stops, preview=preview,
+        buffer_min=q.buffer_min, stops=stops, preview=preview, exclusive_cutoff=True,
         queue_s={e.dst: labels[e.id]["queue_s"] for e in pack.edges if labels[e.id].get("queue_s")},
     )
     stages = []
@@ -364,9 +386,6 @@ def plan(q: Trip, *, lifts_only=False, walk_mps: float | None = None, preview: b
                 ))
     if sum(s.walk_s + s.service_s for s in stages) != schedule.elapsed_s:
         raise HTTPException(500, "路线时间不一致，无法生成行程。")
-    # T2 boarding closes at the cutoff itself, as in Live and the player.
-    if schedule.margin_s == 0:
-        schedule.status = "late"
     return Result(
         schedule=schedule, map_version=version(), step_free=q.step_free,
         distance_m=leg.distance_m, stages=stages,
@@ -458,12 +477,8 @@ def routes(connect, *, lan=False):
                     raise HTTPException(422, "请单独切换安检客流。")
                 if cursor:
                     live_options.check_open(trip, cursor)
-                    elapsed = 0
-                    for stage in cursor.stages:
-                        elapsed += stage.walk_s
-                        if stage.kind == "security" and elapsed <= cursor.spent_s:
-                            raise HTTPException(409, "已进入安检，保留本次实际进度。")
-                        elapsed += stage.service_s
+                    if security_started(cursor.stages, cursor.spent_s):
+                        raise HTTPException(409, "已进入安检，保留本次实际进度。")
                 trip = trip.model_copy(update={"traffic": query.traffic_event})
                 result = session.build(trip, cursor)
             elif query.gate_event:

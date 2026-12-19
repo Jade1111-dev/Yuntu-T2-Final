@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   format: "esm",
   platform: "node",
 });
-const { forecast } = await import(
+const { forecast, gateRisk } = await import(
   "data:text/javascript;base64," +
     Buffer.from(outputFiles[0].contents).toString("base64")
 );
@@ -35,6 +35,11 @@ const held = (s) => ({
 });
 
 // Live, static planning and a paused clock agree initially.
+assert.equal(gateRisk(0, 0), "late");
+assert.equal(gateRisk(1, 0), "ok");
+assert.equal(gateRisk(0, 10), "late");
+assert.equal(gateRisk(599, 10), "tight");
+assert.equal(gateRisk(600, 10), "ok");
 assert.deepEqual(forecast(gate), forecast(gate, frame));
 // A delayed flight-plan decision once displayed 13:25 even after 13:27.
 assert.deepEqual(forecast(gate, held(770)), {
@@ -52,6 +57,9 @@ assert.equal(forecast(gate, held(4161)).stale, "risk");
 assert.equal(forecast(short, held(4394)).stale, "risk"); // baseline crossed
 const tight = { ...gate, margin_s: 599 };
 assert.equal(forecast(tight, held(4161)).stale, undefined);
+assert.equal(forecast(tight, held(4760)).stale, "risk"); // exact cutoff
+assert.equal(forecast(gate, { ...held(4759), buffer: 0 }).stale, undefined);
+assert.equal(forecast(gate, { ...held(4760), buffer: 0 }).stale, "risk");
 assert.equal(forecast(tight, held(4761)).stale, "risk");
 assert.equal(forecast(gate, held(5448)).stale, "closed");
 const walking = { ...frame, spent: 1693 };

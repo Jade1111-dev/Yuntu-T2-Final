@@ -399,7 +399,7 @@ class Session:
                 stages.append(stage.floor + " " + name)
         key = candidate["candidate_id"]
         delta = round((when - before).total_seconds())
-        margin = int((q.cutoff_at - when).total_seconds())
+        margin = math.floor((q.cutoff_at - when).total_seconds())
         card = {
             "candidate_id": key, "summary": candidate["summary"],
             "arrival": when.astimezone(advisor.CHINA).isoformat(), "margin_s": margin,
@@ -506,5 +506,5 @@ class Session:
         card = self.cards[self.selected]
         if card["action"] != "route":
             return card["summary"] + "。请点「确认更新」。"
-        intro = "方案会超过登机截止，建议取消绕行。" if card["margin_s"] < 0 else ""
+        intro = "方案无法在登机截止前到达，建议取消绕行。" if card["margin_s"] <= 0 else ""
         return intro + "已试算，请核对下方方案。确认前仍按原行程走。"

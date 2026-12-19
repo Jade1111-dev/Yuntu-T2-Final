@@ -83,6 +83,7 @@ import { CityMap } from "./CityMap";
 import { demoRoutes, landmarks } from "./accessDemo";
 import { LiveBar, Overview, liveStage } from "./Journey";
 import { liveRoute, useLive } from "./live";
+import { gateRisk } from "./proposalClock";
 import { useRecalculate } from "./recalculate";
 import { Explanation } from "../decision/Explanation";
 import { LiveOptions } from "./LiveOptions";
@@ -228,8 +229,9 @@ export function T2App() {
   }, [cutoffPassed]);
   const liveLag = live.active ? live.eta - start - total * 1000 : 0;
   const margin = live.active
-    ? (china(cutoff_at) - live.eta) / 1000
+    ? Math.floor((cutoff - live.eta) / 1000)
     : schedule?.margin_s;
+  const risk = margin === undefined ? undefined : gateRisk(margin, buffer_min);
   const inTerminal = live.phase === "indoor" || live.phase === "arrived";
   const index = live.active ? live.stageIndex : motion.index;
   const active = stages[index];
@@ -422,9 +424,11 @@ export function T2App() {
   const panel = useRef<HTMLDivElement>(null),
     strip = useRef<HTMLDivElement>(null);
   const badges = schedule
-    ? schedule.margin_s < 0
-      ? "晚 " + mins(-schedule.margin_s)
-      : "余 " + Math.floor(schedule.margin_s / 60) + " 分钟"
+    ? schedule.margin_s === 0
+      ? "到达时已截止"
+      : schedule.margin_s < 0
+        ? "晚 " + mins(-schedule.margin_s)
+        : "余 " + Math.floor(schedule.margin_s / 60) + " 分钟"
     : "";
   useEffect(() => {
     document.documentElement.lang = "zh-CN";
@@ -1315,10 +1319,10 @@ export function T2App() {
                         {Math.round(result.distance_m)} 米 · {mins(total)}
                       </span>
                     </div>
-                    {margin !== undefined && margin < buffer_min * 60 && (
+                    {risk && risk !== "ok" && (
                       <p className="t2-warn" role="status">
-                        {margin < 0
-                          ? "预计晚到，请立即联系航司。"
+                        {risk === "late"
+                          ? "预计无法在截止前到达，请立即联系航司。"
                           : settings.stops?.some((stop) => stop.urgent)
                             ? "剩余时间不足预留目标，请联系航司说明情况。"
                             : "剩余时间不足预留目标，请优先前往登机口。"}
@@ -1675,6 +1679,9 @@ export function T2App() {
                   (live.active && live.phase === "indoor" && !replan.progress)
                 }
                 evidence={schedule?.evidence}
+                visits={schedule?.visits}
+                shops={catalog?.shops}
+                entered={live.active && live.spent >= live.indoor}
                 preparation={(settings.pack_min ?? 0) * 60}
                 onOpen={(open) => {
                   if (open) motion.pause();

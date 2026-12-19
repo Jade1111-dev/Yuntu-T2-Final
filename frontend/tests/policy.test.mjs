@@ -22,6 +22,7 @@ function demo(wait = 15, extraSeconds = 0) {
   const now = 14 * 3600 + 3 * 60 + 12 + wait * 60 + extraSeconds;
   return {
     now,
+    replyDelay: 0, // paused manual comparison
     cutoff: 14 * 3600 + 45 * 60,
     buffer: 600,
     options: [
@@ -91,8 +92,11 @@ test("PA3 asks before the story choice, retains an explicit answer and charges c
 
 test("PA3 suppresses low-value, late and irrelevant interruptions", () => {
   assert.equal(decide({ ...demo(), askCost: 180 }).ask, false);
-  assert.equal(decide({ ...demo(), replyDelay: 446 }).ask, false);
-  assert.equal(decide({ ...demo(), replyDelay: 445 }).ask, true);
+  assert.equal(decide(demo()).confirmBy, demo().now + 8);
+  assert.equal(decide({ ...demo(), replyDelay: 8 }).ask, true);
+  assert.equal(decide({ ...demo(), replyDelay: 9 }).ask, false);
+  assert.equal(decide({ ...demo(), replyDelay: 9 }).best, 0);
+  assert.equal(decide({ ...demo(), replyDelay: undefined }).best, 0);
   assert.equal(decide(demo(10)).ask, false);
   assert.equal(decide(demo(20)).ask, false);
   const input = demo();
@@ -109,6 +113,63 @@ test("PA3 suppresses low-value, late and irrelevant interruptions", () => {
   );
 });
 
+test("An unanswered question that cannot be asked uses both preparation times", () => {
+  const input = {
+    now: 0,
+    cutoff: 1000,
+    buffer: 600,
+    options: [
+      { minutes: 20, eta: 1300, consumed: 240 },
+      { minutes: 5, eta: 400, consumed: 240 },
+      { minutes: 0, eta: 340 },
+    ],
+  };
+  const p = decide(input);
+  assert.deepEqual(
+    [p.ready, p.packing, p.ask, p.reminder],
+    [5, 0, false, undefined],
+  );
+  assert.deepEqual([p.best, p.minutes], [0, 0]);
+  assert.equal(decide({ ...input, preparation: 0 }).best, 5);
+  assert.equal(decide({ ...input, preparation: 180 }).best, 0);
+  assert.equal(decide({ ...demo(), askCost: 180 }).best, 0);
+  assert.equal(decide({ ...demo(), replyDelay: 446 }).best, 0);
+  assert.equal(decide({ ...demo(0), askCost: 180 }).best, 5);
+});
+
+test("Both fixed departures must be open even if packing avoids a closure", () => {
+  const input = {
+    now: 0,
+    cutoff: 1000,
+    buffer: 300,
+    askCost: 1000,
+    options: [
+      { minutes: 5, eta: 490, closures: [{ start: 300, end: 480 }] },
+      { minutes: 0, eta: 180 },
+    ],
+  };
+  const p = decide(input);
+  assert.deepEqual([p.ready, p.packing, p.ask, p.best], [0, 5, false, 0]);
+  assert.equal(decide({ ...input, preparation: 180 }).best, 5);
+});
+
+test("An unanswered fallback must arrive before cutoff in both cases", () => {
+  const input = {
+    now: 0,
+    cutoff: 1000,
+    buffer: 300,
+    options: [{ minutes: 5, eta: 820 }],
+  };
+  const p = decide(input);
+  assert.deepEqual(
+    [p.ask, p.best, p.fallback, p.minutes],
+    [false, undefined, undefined, undefined],
+  );
+  assert.equal(decide({ ...input, preparation: 0 }).fallback, 5);
+  assert.equal(decide({ ...input, preparation: 180 }).fallback, undefined);
+  assert.equal(decide({ ...input, cutoff: 1001 }).fallback, 5);
+});
+
 test("Only remaining rest counts, and a changed route recomputes the decision", () => {
   const input = {
     now: 100,
@@ -120,7 +181,8 @@ test("Only remaining rest counts, and a changed route recomputes the decision", 
     ],
   };
   const original = decide(input);
-  assert.deepEqual(original.windows, [{ start: 280, end: 480 }]);
+  assert.deepEqual(original.rows[0].windows, [{ start: 280, end: 480 }]);
+  assert.deepEqual(original.windows, [{ start: 280, end: 300 }]);
   const closed = decide({
     ...input,
     options: [
@@ -141,7 +203,8 @@ test("Only remaining rest counts, and a changed route recomputes the decision", 
     }).best,
     0,
   );
-  assert.deepEqual(original.windows, [{ start: 280, end: 480 }]);
+  assert.deepEqual(original.rows[0].windows, [{ start: 280, end: 480 }]);
+  assert.deepEqual(original.windows, [{ start: 280, end: 300 }]);
 });
 
 test("An unrelated detour cannot change the gain for the recommended café", () => {
@@ -151,6 +214,16 @@ test("An unrelated detour cannot change the gain for the recommended café", () 
   assert.equal(p.ready, 5);
   assert.equal(p.gain, 172);
   assert.equal(p.ask, true);
+});
+
+test("A closure ends the current quote even if a later window reopens", () => {
+  const input = demo();
+  const start = input.now + 317 + 300;
+  input.options[1].closures = [{ start: start + 4, end: start + 6 }];
+  const p = decide(input);
+  assert.equal(p.confirmBy, input.now + 3);
+  assert.equal(decide({ ...input, replyDelay: 3 }).ask, true);
+  assert.equal(decide({ ...input, replyDelay: 4 }).best, 0);
 });
 
 test("A late gate opening can prevent the buffer even when arrival is feasible", () => {
