@@ -13,6 +13,8 @@ import {
   Check,
   ChevronRight,
   CircleCheck,
+  TrainFront,
+  CircleParking,
   IdCard,
   Luggage,
   PlaneTakeoff,
@@ -35,6 +37,7 @@ export type SimStage = {
 export type SimulationProps = {
   crowd: Crowd;
   crowdAvailable?: boolean;
+  entry?: { title: string; metro: boolean; note: string; open: () => void };
   onCrowd: (mode: Crowd) => void;
   gate: string;
   flight: string;
@@ -398,7 +401,12 @@ export function Simulation(props: SimulationProps) {
         type="button"
         aria-label={names[key]}
         className="sim-row"
-        onClick={() => setPanel(key)}
+        onClick={() => {
+          if (key === "people" && props.entry) {
+            close();
+            props.entry.open();
+          } else setPanel(key);
+        }}
       >
         <span className="sim-symbol" data-key={key}>
           {icon}
@@ -478,6 +486,26 @@ export function Simulation(props: SimulationProps) {
                 <span>{props.gate || "—"} 登机口</span>
               </div>
               <div className="sim-list">
+                {props.entry && (
+                  <button
+                    type="button"
+                    className="sim-row"
+                    aria-label={props.entry.title}
+                    onClick={() => {
+                      close();
+                      props.entry?.open();
+                    }}
+                  >
+                    <span className="sim-symbol" data-key="sec">
+                      {props.entry.metro ? <TrainFront /> : <CircleParking />}
+                    </span>
+                    <span className="sim-line">
+                      {props.entry.title}
+                      <small>{props.entry.note}</small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                )}
                 {row(
                   "people",
                   <Users />,

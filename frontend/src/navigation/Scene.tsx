@@ -16,6 +16,7 @@ import { MapSymbols } from "./MapSymbols";
 import { Traveler } from "./Traveler";
 import type { P } from "../indoor/terminal";
 import "./camera.css";
+import "./underground.css";
 
 export type Pin = {
   point: number[];
@@ -34,6 +35,11 @@ export type Overlay = {
   onDragStart?: () => void;
   onDrop?: (x: number, z: number) => void;
   onDragCancel?: () => void;
+  underground?: {
+    crowd: "off" | "normal" | "busy";
+    clock: number;
+    paused: boolean;
+  };
   equipment?: {
     counts: Record<string, number>;
     carrying?: "wheelchair" | "trolley";
@@ -112,6 +118,8 @@ export function Scene({
     onReady,
   };
   const { floor, t2, gate } = view;
+  const dynamicPeople =
+    immersive && !!overlay.underground && (floor === "B1" || floor === "B2");
   const hasRoute = overlay.lines.some((path) => path.length >= 2);
   const hasTraveler = !!overlay.traveler;
 
@@ -145,6 +153,7 @@ export function Scene({
           latest.current.onReady?.(true);
         },
         showReset,
+        dynamicPeople,
       );
       if (abort.signal.aborted) {
         instance.dispose();
@@ -168,7 +177,7 @@ export function Scene({
       engine.current?.dispose();
       engine.current = undefined;
     };
-  }, [floor, t2, gate, attempt, immersive]);
+  }, [floor, t2, gate, attempt, immersive, dynamicPeople]);
 
   useEffect(() => engine.current?.update(overlay), [overlay]);
   useEffect(() => {

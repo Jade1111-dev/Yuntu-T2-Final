@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Accessibility,
   Coffee,
+  Users,
   Utensils,
   Bath,
   Sparkles,
@@ -102,6 +103,12 @@ import {
   type Crowd,
   type ServiceKind,
 } from "../simulation/Simulation";
+import {
+  EntryDialog,
+  entryNames,
+  type EntryAction,
+} from "../simulation/EntryDialog";
+import { entryProgress } from "../simulation/entry";
 import { serviceState, serviceTarget } from "../simulation/progress";
 
 const tabs = [
@@ -190,6 +197,7 @@ export function T2App() {
   const [nativeReady, setNativeReady] = useState("");
   const [readyModel, markReady] = useState(false);
   const [modelError, reportModel] = useState(false);
+  const [interaction, setInteraction] = useState<EntryAction>();
   const [simOpen, setSimOpen] = useState(false);
   const [crowd, setCrowd] = useState<Crowd>("normal");
   const [result, receive] = useState<Result>();
@@ -255,8 +263,14 @@ export function T2App() {
   // 3D stand when a ticket changes. Keep the other scenes and camera intact.
   const model = useMemo(layout, []);
   const visibleGate = gateLevel === floor ? gate : "";
+  // Rerouting to another gate does not move the car to the other car park.
+  const parkingX = stages
+    .find((s) => s.floor === "B2" && s.kind === "screen")
+    ?.path_xz.at(-1)?.[0];
   const referenceId = {
-    B2: intl ? "parking东" : "parking西",
+    B2: (parkingX === undefined ? intl : parkingX > 0)
+      ? "parking东"
+      : "parking西",
     B1: "metro",
     "1F": "bus",
     "2F": "L32F",
@@ -287,6 +301,8 @@ export function T2App() {
       : undefined;
   const inDetail = !flat && !city && !!detailedStep && !modelError;
   const useNative = !flat && !city && !inDetail;
+  const underground =
+    !city && (floor === "B1" || floor === "B2") ? floor : undefined;
   const nativeKey = floor + "-" + visibleGate;
   const spent = live.active
     ? live.spent - live.indoor
@@ -326,7 +342,11 @@ export function T2App() {
     if (!nativeMounted) setNativeReady("");
   }, [nativeMounted]);
   const [evidenceOpen, showEvidence] = useState(false);
+  useLayoutEffect(() => {
+    if (!underground) setInteraction(undefined);
+  }, [underground]);
   const freeze =
+    !!interaction ||
     simOpen ||
     evidenceOpen ||
     (canView &&
@@ -350,6 +370,22 @@ export function T2App() {
   const accessible = result?.step_free ?? step_free;
   const overlay = useMemo(() => {
     const data = stagesOnFloor(floor, stages, index);
+    if (underground && flat) {
+      const metro = underground === "B1";
+      data.pins.push({
+        name: metro ? "地铁站务员" : "停车场管理员",
+        id: "underground:staff",
+        point: point([reference.x + 3, reference.z + 4]),
+        priority: 9,
+      });
+      if (crowd !== "off")
+        data.pins.push({
+          name: "问问旅客",
+          id: "underground:traveler",
+          point: point([reference.x - 4, reference.z + 8]),
+          priority: 6,
+        });
+    }
     if (stages.length && catalog && floor === "3F" && (intl || tab === "shops"))
       data.pins.push({
         name: "免税集中区",
@@ -366,7 +402,19 @@ export function T2App() {
         priority: 20,
       });
     return data;
-  }, [floor, stages, index, catalog, intl, tab, facility]);
+  }, [
+    floor,
+    stages,
+    index,
+    catalog,
+    intl,
+    tab,
+    facility,
+    underground,
+    flat,
+    reference,
+    crowd,
+  ]);
   const position = where
     ? { floor: where.floor, x: where.x, z: where.z }
     : { floor, x: reference.x, z: reference.z };
@@ -685,9 +733,35 @@ export function T2App() {
     const p = model.points.find((p) => p.id === id);
     if (p) inspect(p, fromAssistant);
   }
+  function openEntry(action: EntryAction) {
+    if (!underground) return;
+    motion.pause();
+    ask(false);
+    explain(false);
+    setInteraction(action);
+  }
   function pick(id: string) {
+    if (underground && id.startsWith("underground:")) {
+      const action = id.slice("underground:".length);
+      if (
+        action === "staff" ||
+        action === "traveler" ||
+        action === "screen" ||
+        action === "transfer"
+      )
+        openEntry(action);
+      return;
+    }
     if (id.startsWith("poi:")) {
       const p = model.points.find((item) => item.id === id.slice(4));
+      if (underground && p?.f === underground) {
+        if (p.id === reference.id) return openEntry("staff");
+        if (p.kind === "screen" && p.x === reference.x)
+          return openEntry("screen");
+        const dest = entry?.transfer?.path_xz.at(-1);
+        if (dest && p.x === dest[0] && p.z === dest[1])
+          return openEntry("transfer");
+      }
       if (p) inspect(p);
       return;
     }
@@ -698,6 +772,8 @@ export function T2App() {
     const startPin = id.startsWith("start-");
     const stage = stages[Number(id.replace("start-", ""))];
     if (stage) {
+      if (!startPin && entry?.screen === stage) return openEntry("screen");
+      if (!startPin && entry?.transfer === stage) return openEntry("transfer");
       jump(stage, startPin);
     }
   }
@@ -896,6 +972,33 @@ export function T2App() {
     else peekIndoor(true);
     show(planned ? undefined : origin);
   }
+  const entry =
+    underground && onPath
+      ? entryProgress(stages, spent, underground)
+      : undefined;
+  const entryDisabled =
+    cutoffPassed || replan.expired
+      ? "已过登机截止，请重新演示。"
+      : replan.busy
+        ? "正在重算路线，请稍候。"
+        : live.blocked
+          ? "请先处理当前行程中的提示。"
+          : undefined;
+  function advanceEntry() {
+    const next = entry?.next;
+    if (!next || entryDisabled) return;
+    if (!live.active) {
+      beginLive();
+      live.suspend(true);
+    }
+    live.seek(live.indoor + next.target);
+    backToRoute();
+    if (next.target === entry.transfer?.end) setInteraction(undefined);
+    else
+      setInteraction(
+        entry.screen && next.target < entry.screen.end ? "screen" : "transfer",
+      );
+  }
   function simulate(kind: ServiceKind, part: number) {
     if (
       replan.busy ||
@@ -954,7 +1057,21 @@ export function T2App() {
         progress: onPath ? currentProgress : undefined,
         traveler: point([anchor.x, anchor.z]),
         stepName: onPath ? active.name : undefined,
+        underground: underground
+          ? {
+              crowd,
+              clock: live.active ? live.clock / 1000 : 0,
+              paused:
+                freeze ||
+                flat ||
+                advisor ||
+                finding ||
+                gearOpen ||
+                (live.active && !live.running),
+            }
+          : undefined,
       }}
+      onPick={pick}
       onReady={(ready) => setNativeReady(ready ? nativeKey : "")}
       onUnavailable={viewFailed}
     />
@@ -1656,6 +1773,67 @@ export function T2App() {
           >
             {closed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
+          {underground && !hasTrip && (
+            <div
+              className="live-simulation"
+              hidden={finding || gearOpen || info || advisor || !!facility}
+            >
+              <button
+                className="sim-open"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => openEntry("staff")}
+              >
+                <Users />
+                场景模拟
+              </button>
+            </div>
+          )}
+          {underground && interaction && (
+            <EntryDialog
+              floor={underground}
+              station={reference.name}
+              action={interaction}
+              choose={setInteraction}
+              progress={entry}
+              spent={spent}
+              crowd={crowd}
+              setCrowd={setCrowd}
+              flat={flat}
+              switchView={() => {
+                setInteraction(undefined);
+                toMap(!flat);
+              }}
+              ask={
+                cutoffPassed
+                  ? undefined
+                  : () => {
+                      setInteraction(undefined);
+                      toggleAdvisor();
+                    }
+              }
+              start={
+                !planned && tab === "ticket" && !gate && !held && catalog
+                  ? () => {
+                      setInteraction(undefined);
+                      walkthrough();
+                    }
+                  : undefined
+              }
+              returnToTrip={
+                hasTrip && !onPath
+                  ? () => {
+                      setInteraction(undefined);
+                      if (live.active) followLive();
+                      else backToRoute();
+                    }
+                  : undefined
+              }
+              advance={advanceEntry}
+              disabled={entryDisabled}
+              close={() => setInteraction(undefined)}
+            />
+          )}
           {hasTrip && (
             <div
               className="live-simulation"
@@ -1690,10 +1868,23 @@ export function T2App() {
               />
               <Simulation
                 crowd={crowd}
-                crowdAvailable={!modelError && !!projected[index] && canView}
+                entry={
+                  underground
+                    ? {
+                        title: entryNames[underground],
+                        metro: underground === "B1",
+                        note: entry?.next?.label ?? "入楼初检与换层",
+                        open: () => openEntry("staff"),
+                      }
+                    : undefined
+                }
+                crowdAvailable={
+                  !!underground ||
+                  (!modelError && !!projected[index] && canView)
+                }
                 onCrowd={(v) => {
                   setCrowd(v);
-                  if (canView) showDetail();
+                  if (canView && !underground) showDetail();
                 }}
                 flight={settings.flight_number ?? ""}
                 bag={settings.bag}
@@ -1756,6 +1947,7 @@ export function T2App() {
                 passenger?.guest ? "guest" : (passenger?.user_id ?? "anonymous")
               }
               open={advisor}
+              entryFloor={underground}
               busy={replan.busy}
               journeyKey={journeyId}
               askRequest={replan.askRequest}
@@ -1842,6 +2034,7 @@ export function T2App() {
           stages={stages}
           replan={replan}
           overlayOpen={
+            !!interaction ||
             simOpen ||
             evidenceOpen ||
             advisor ||

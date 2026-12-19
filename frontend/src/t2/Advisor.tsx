@@ -48,6 +48,7 @@ export type Proposal = {
 
 type Props = {
   open?: boolean;
+  entryFloor?: "B1" | "B2";
   position: Position;
   carrying: boolean;
   locate(id: string, fromAssistant?: boolean): void;
@@ -372,6 +373,15 @@ function Conversation(
           "来得及登机吗？",
         ]
       : [
+          ...(props.entryFloor
+            ? [
+                props.entryFloor === "B1"
+                  ? "B1 地铁出站怎么走？"
+                  : "B2 停车后怎么走？",
+                props.entryFloor + " 入楼初检怎么办？",
+                props.entryFloor + " 我该坐哪部电梯？",
+              ]
+            : []),
           ...(result
             ? [
                 "加一站咖啡，停留10分钟",
@@ -438,7 +448,8 @@ function Conversation(
           <strong>
             {seconds === 0
               ? "到达时已截止"
-              : (margin < 0 ? "预计晚 " + -margin : "距截止余 " + margin) + " 分钟"}
+              : (margin < 0 ? "预计晚 " + -margin : "距截止余 " + margin) +
+                " 分钟"}
           </strong>
           {live && <small>当前 · {live.stage}</small>}
         </div>
@@ -451,7 +462,11 @@ function Conversation(
                 ? risk === "late"
                   ? "时间很紧，请先联系航司确认登机或改签。"
                   : "想加一站或换条路线？先看看抵达时间的变化，确认后再更新行程。"
-                : "你好，准备去白云机场吗？可以先聊聊怎么去 T2，或问我在哪里找设施。"}
+                : props.entryFloor
+                  ? "可以问我从" +
+                    (props.entryFloor === "B1" ? "机场北站" : "停车场") +
+                    "怎么进楼、在哪里初检或换层。"
+                  : "你好，准备去白云机场吗？可以先聊聊怎么去 T2，或问我在哪里找设施。"}
             </div>
           )}
           {turns.map((turn, i) => (
@@ -709,7 +724,9 @@ function Delay({
                 ? "到达时已截止。"
                 : trial.margin_s < 0
                   ? "预计晚到 " + mins(-trial.margin_s) + "。"
-                  : "距截止还有 " + Math.floor(trial.margin_s / 60) + " 分钟。") +
+                  : "距截止还有 " +
+                    Math.floor(trial.margin_s / 60) +
+                    " 分钟。") +
               (lost.length
                 ? "将跳过 " + lost.map((v) => v.name).join("、") + "。"
                 : "")

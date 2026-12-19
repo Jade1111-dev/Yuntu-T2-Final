@@ -13,6 +13,12 @@
 
 本机版在 B2、B1 和精细模型未覆盖的路段使用简化的第一人称示意场景，进入覆盖区后自动衔接精细模型。距离、时间和进度始终按 Live 路网计算。WebGL 不可用时自动切到同一行程的 2D 地图，可点「3D」重试。
 
+### B1 和 B2 的互动入口
+
+在本机 Live 中选 **B1 地铁出站** 或 **B2 停车换乘**。第一人称可点人物及其标签，2D 可点站务员或停车场管理员标记。两种视角都有「场景模拟」。尚未规划时可与旅客、工作人员和初检员交谈，或从这里开始试走。点「询问行程助手」可使用本地问答。
+
+试走后点「场景模拟」里的当前入口。根据路线走到初检口，放置和取回随身行李，再前往换层口。每个按钮显示会推进的模拟时间。换层方式和到达楼层来自当前规划。选择无台阶路线时按直梯段推进。初检和出发安检分别计时，人流显示不改变排队预测。单文件终评保留从 3F 开始的固定故事。
+
 ## 算法接入与复验
 
 点「算法依据」查看本次计算。参阅 [M2 求解和进度](algorithms/INTEGRATION.md)、[A3 历史看板推理](doc/forecast.md)、[A4/A5 时段与 PA3 追问](doc/decision-policy.md)。终评 HTML 使用内置路段子图，在浏览器搜索路线。Live 连接完整的本机服务，3D 第一人称和 2D 地图共享计算结果。
@@ -35,6 +41,10 @@ node tests/forecast.test.mjs
 node tests/assessment.test.mjs
 node tests/security-queue.test.mjs
 node tests/policy.test.mjs
+node tests/entry.test.mjs
+node tests/underground-actors.test.mjs
+node tools/verify-underground.cjs
+node tools/verify-underground-eye.cjs
 node tools/verify-decisions.cjs
 node tools/verify-live.cjs
 node tools/verify-show.cjs

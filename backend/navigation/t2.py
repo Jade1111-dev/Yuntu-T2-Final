@@ -558,6 +558,9 @@ def routes(connect, *, lan=False):
 
         if not operation and (entry_answer := advisor.arrival_answer(query, result)):
             return {"answer": entry_answer, "local": True, **session.response()}
+        if not operation and (directions := advisor.underground_answer(query, result)):
+            session.cite(hits)
+            return {"answer": directions, "local": True, **session.response()}
         target = advisor.facility(query.question)
         action = {"facility": target} if target else {}
         config = deepseek.config() if query.share_with_model else None

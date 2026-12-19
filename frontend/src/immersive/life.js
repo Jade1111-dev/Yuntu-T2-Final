@@ -3,11 +3,16 @@
 import * as T from "three";
 import { buildPopulation, nearestStation, onRoute } from "./actor-layout";
 export function life(scene) {
-  const population = buildPopulation();
   const light = new T.HemisphereLight(0xfff9eb, 0x919fbb, 1.73);
   const fill = new T.DirectionalLight(0xfff4dc, 1.78);
   fill.position.set(6, 9, 3);
   scene.add(light, fill);
+  return populationLayer(scene, buildPopulation());
+}
+
+// Both terminal models use the same figures. Report only actors that made it
+// through route, density, proximity and collision culling to the picking layer.
+export function populationLayer(scene, population, onPerson, floorHeight) {
   function batch(geo, mat = new T.MeshStandardMaterial({ roughness: 0.71 })) {
     const ob = new T.InstancedMesh(geo, mat, 3500);
     ob.frustumCulled = false;
@@ -63,7 +68,7 @@ export function life(scene) {
     rod.setColorAt(n, color.set(col));
   }
   function base(a, h, b, ang, size = 1) {
-    group.position.set(a, h, b);
+    group.position.set(a, h + (floorHeight?.(a, b) ?? 0), b);
     group.rotation.y = ang;
     group.scale.setScalar(size);
     group.updateMatrix();
@@ -509,6 +514,7 @@ export function life(scene) {
       )
         continue;
       occupied.push({ x, z });
+      onPerson?.(x, z, s?.role ?? "guest", !!s);
       if (s)
         person(
           s,

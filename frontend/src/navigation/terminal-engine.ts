@@ -1,4 +1,5 @@
 import { eyeLevel } from "./eye";
+import { undergroundLayer } from "./underground-layer";
 import { interior } from "./interior";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -125,8 +126,15 @@ export async function mount(
   fail: (message: string) => void,
   onReady: () => void,
   onTurn: (turned: boolean) => void,
+  dynamicPeople = false,
 ): Promise<Engine> {
-  const model = makeFloor(view.floor as Floor, view.t2, view.gate, []);
+  const model = makeFloor(
+    view.floor as Floor,
+    view.t2,
+    view.gate,
+    [],
+    !dynamicPeople,
+  );
   const bounds = new T.Box3().setFromObject(model);
   const center = bounds.getCenter(new T.Vector3());
   const scale = bounds.getSize(new T.Vector3()).length();
@@ -195,7 +203,16 @@ export async function mount(
   el.append(canvas, labels);
   const markers = mapLabels(labels, view, pick);
 
-  const eye = eyeLevel(canvas, invalidate, view.floor, onTurn);
+  const underground = dynamicPeople
+    ? undergroundLayer(el, canvas, view, scene, pick, invalidate)
+    : undefined;
+  const eye = eyeLevel(
+    canvas,
+    invalidate,
+    view.floor,
+    onTurn,
+    underground?.tap,
+  );
   scene.add(eye.layer);
   let roof: T.Group | undefined;
   const sky = new T.Color(0xc7def6);
@@ -256,7 +273,16 @@ export async function mount(
   let ready = false;
   function render(camera: T.Camera) {
     try {
-      if (immersive && previous) eye.align(previous);
+      if (immersive && previous) {
+        eye.align(previous);
+        underground?.draw(
+          previous,
+          eye.camera,
+          width,
+          height,
+          reducedMotion.matches,
+        );
+      }
       renderer.render(scene, camera);
       if (!ready && !renderer.getContext().isContextLost()) {
         ready = true;
@@ -436,6 +462,13 @@ export async function mount(
     if (reroute) invalidate();
     if (immersive && data.progress !== previous?.progress) invalidate();
     if (
+      underground &&
+      (data.underground?.clock !== previous?.underground?.clock ||
+        data.underground?.crowd !== previous?.underground?.crowd ||
+        data.underground?.paused !== previous?.underground?.paused)
+    )
+      invalidate();
+    if (
       previous?.highlighted !== data.highlighted &&
       selected.update([data.highlighted])
     )
@@ -536,6 +569,7 @@ export async function mount(
       canvas.removeEventListener("keydown", keydown);
       controls.removeEventListener("change", invalidate);
       controls.removeEventListener("start", takeOver);
+      underground?.dispose();
       eye.dispose();
       controls.dispose();
       light.dispose();

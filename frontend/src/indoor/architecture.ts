@@ -1125,7 +1125,7 @@ function equipmentStand(b: Builder, p: Location) {
   });
 }
 
-function publicHall(b: Builder, f: Floor) {
+function publicHall(b: Builder, f: Floor, staticPeople: boolean) {
   // A painted stripe traces the shared walk from the public hall to the lifts.
   if (f !== "3F") {
     b.box(0xc8dce3, 0, 0.025, 63, 226, 0.048, 7.2);
@@ -1153,10 +1153,11 @@ function publicHall(b: Builder, f: Floor) {
         for (const z of [84, 87]) seating(b, x * side, z, 7, 0x456483, z === 84 ? -1 : 1);
         plant(b, x * side - 8, 85, 0.78);
       }
-      for (const x of [29, 52, 75]) {
-        b.frame(x * side, 18.5, 0.8, 0, () => person(b, 0, 0, teal, x, true));
-        b.frame(x * side + 5, 17, 0.8, 0, () => person(b, 0, 0, amber, x));
-      }
+      if (staticPeople)
+        for (const x of [29, 52, 75]) {
+          b.frame(x * side, 18.5, 0.8, 0, () => person(b, 0, 0, teal, x, true));
+          b.frame(x * side + 5, 17, 0.8, 0, () => person(b, 0, 0, amber, x));
+        }
     }
     b.box(0xc8dce3, 0, 0.022, 19, 225, 0.041, 5.9);
     if (f === "1F") {
@@ -1188,6 +1189,7 @@ export function makeFloor(
   plan: Pick<Plan, "points" | "areas">,
   ref: string,
   closed: string[],
+  staticPeople = true,
 ) {
   const b = new Builder();
   const deck = f === "2F" || f === "4F";
@@ -1196,7 +1198,7 @@ export function makeFloor(
   const gates = stands.filter((g) => g.floor === f);
   const within = (p: P) => inFloor(p, f);
   terminalSlab(b, f, gates);
-  if (!deck) publicHall(b, f);
+  if (!deck) publicHall(b, f, staticPeople);
   if (gates.length) {
     concourses(b, f, points, areas, within);
     boarding(b, gates, ref, within);
@@ -1221,7 +1223,7 @@ export function makeFloor(
   else if (f === "B2") parking(b);
   else if (f === "B1") train(b);
   else if (f === "1F") ground(b);
-  if (deck) return b.finish();
+  if (deck || !staticPeople) return b.finish();
   for (let i = 0; i < (f === "3F" ? 63 : 26); i++) {
     const x = ((i * 97) % 227) - 113,
       z =

@@ -110,6 +110,79 @@ def is_current(live: Live, stage: "Stage") -> bool:
     return label in {stage.name, f"{stage.floor} · {stage.name}", f"{stage.floor} · 前往 {stage.name}"}
 
 
+def _route_cursor(stages: list["Stage"], spent: int) -> tuple[int, int]:
+    """First unfinished step and seconds into it. Paused time never advances a step."""
+    for index, step in enumerate(stages):
+        if spent < step.walk_s + step.service_s:
+            return index, spent
+        spent -= step.walk_s + step.service_s
+    return len(stages), 0
+
+
+def underground_answer(query: "Question", result: "Result | None") -> str | None:
+    """Explain the planned entrance through the first departure-hall task."""
+    text = re.sub(r"\s+", "", query.question.upper())
+    floors = set(re.findall(r"(?<![A-Z0-9])B[12](?!\d)", text))
+    if re.search(r"地铁出站|机场北站出站|出地铁", text):
+        floors.add("B1")
+    if re.search(r"停车后|停好车|停完车", text):
+        floors.add("B2")
+    transfer = re.search(r"哪[部台个座条]?(?:电梯|直梯|扶梯|楼梯)|怎么换层", text)
+    screen = re.search(r"初检.*(?:怎么办|怎么走|怎么过|怎么做|在哪|去哪|做什么)", text)
+    directions = floors and re.search(r"怎么走|怎么上楼|怎么进楼|下一步|先去哪", text)
+    if len(floors) > 1 or (not floors and re.search(r"[1-4]F|安检后|候机", text)):
+        return None
+    if not (transfer or screen or directions):
+        return None
+    if facility(query.question) not in {None, "电梯"} or re.search(
+        r"[AB]\d{2,3}|登机口|机位|改签|来得及|赶得上|多久|几点|最近|实时", text
+    ):
+        return None
+
+    origin = query.trip.origin if query.trip else None
+    # A position without a trip may just be the preview marker.
+    floor = next(iter(floors), origin or (query.position.floor if query.position else None))
+    check = "按初检员提示放置随身行李，检查后核对并取回物品。" if screen else ""
+    note = "入楼初检不能代替出发安检，请以现场指引为准。"
+    if floor is None:
+        return (f"从 B1 地铁或 B2 停车区出发，先通过连廊初检，再上到 3F 出发大厅。{check}"
+                f"选择入口和登机口并规划后可查看具体换层路线。{note}")
+    if floor not in {"B1", "B2"}:
+        return None
+    if not result or floor != origin:
+        entry = "地铁出站后前往地铁连廊" if floor == "B1" else "停车后按所在区域前往东区或西区连廊"
+        hint = f"当前行程入口仍为 {origin}。" if origin else "规划后可查看具体换层路线。"
+        return f"{floor} 入口示意。{entry}，按 T2 出发标识通过入楼初检，再上到 3F 出发大厅。{check}{hint}{note}"
+
+    stages = result.stages
+    index, elapsed = _route_cursor(stages, query.progress.spent_s if query.progress else 0)
+    hall = next((i for i, s in enumerate(stages) if s.floor == "3F"), len(stages))
+    if index >= hall:
+        if transfer and not floors:
+            return None  # A later elevator question may concern the airside transfer.
+        return f"模拟行程已完成从 {floor} 到出发大厅的换层，无需返回。入楼初检和出发安检是两道检查。"
+
+    steps = stages[index:hall + 1]
+    answer = f"{floor} 入口模拟路线。"
+    if any(s.kind == "screen" for s in stages[:index]):
+        answer += "入楼初检已完成。"
+        check = ""
+    current = steps[0]
+    if query.progress and elapsed >= current.walk_s:
+        if current.kind == "screen":
+            answer = f"{floor} 模拟行程正在进行入楼初检。{check}"
+            check = ""
+            steps = steps[1:]
+        elif current.next_floor:
+            answer += f"正在换层，{current.name}。"
+            steps = steps[1:]
+    route = "，再到 ".join(f"{s.floor} {s.name}" for s in steps if s.kind not in {"walk", "relocate"})
+    answer += ("前往 " + route + "。" if route else "") + check
+    if transfer and any(s.kind in {"stairs", "escalator"} for s in steps):
+        answer += "如需直梯，可发送「改走直梯」试算。"
+    return answer + note
+
+
 def summary(query: "Question", result: "Result | None") -> dict:
     """Never forward client-supplied stage text, private profile fields or road addresses."""
     trip = query.trip
@@ -194,14 +267,8 @@ def local_answer(query: "Question", result: "Result | None", target: str | None)
     # desk. An immediate care stop must not be dropped to save time.
     steps = result.stages
     if query.progress:
-        left = query.progress.spent_s
-        for index, step in enumerate(steps):
-            left -= step.walk_s + step.service_s
-            if left < 0:
-                steps = steps[index:]
-                break
-        else:
-            steps = []
+        index, _ = _route_cursor(steps, query.progress.spent_s)
+        steps = steps[index:]
     elif query.live:
         index = next((i for i, s in enumerate(steps) if is_current(query.live, s)), 0)
         steps = steps[index:]

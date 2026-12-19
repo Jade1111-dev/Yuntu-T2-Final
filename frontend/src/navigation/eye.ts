@@ -9,6 +9,7 @@ export function eyeLevel(
   redraw: () => void,
   floor: string,
   onTurn: (turned: boolean) => void,
+  tap?: (x: number, y: number) => void,
 ) {
   const layer = new T.Group();
   layer.position.y = 0.18;
@@ -19,6 +20,7 @@ export function eyeLevel(
   let yaw = 0,
     pitch = 0,
     grab: number | null = null,
+    movement = 0,
     lastX = 0,
     lastY = 0;
   let segment: number[][] | undefined,
@@ -40,6 +42,7 @@ export function eyeLevel(
   function start(e: PointerEvent) {
     if (!enabled || grab !== null || e.button !== 0) return;
     grab = e.pointerId;
+    movement = 0;
     lastX = e.clientX;
     lastY = e.clientY;
     canvas.focus({ preventScroll: true });
@@ -47,13 +50,17 @@ export function eyeLevel(
   }
   function drag(e: PointerEvent) {
     if (!enabled || e.pointerId !== grab) return;
+    movement += Math.hypot(lastX - e.clientX, lastY - e.clientY);
     const gain = 2 / Math.min(580, canvas.clientHeight || 580);
     shift((lastX - e.clientX) * gain, (e.clientY - lastY) * gain);
     lastX = e.clientX;
     lastY = e.clientY;
   }
   function end(e: PointerEvent) {
-    if (e.pointerId === grab) grab = null;
+    if (e.pointerId !== grab) return;
+    grab = null;
+    if (enabled && e.type === "pointerup" && movement < 6)
+      tap?.(e.offsetX, e.offsetY);
   }
   function keydown(e: KeyboardEvent) {
     if (!enabled || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -81,6 +88,7 @@ export function eyeLevel(
   }
   canvas.addEventListener("pointerdown", start);
   canvas.addEventListener("pointermove", drag);
+  canvas.addEventListener("pointerup", end);
   canvas.addEventListener("lostpointercapture", end);
   canvas.addEventListener("dblclick", reset);
   canvas.addEventListener("keydown", keydown);
@@ -160,6 +168,7 @@ export function eyeLevel(
     dispose() {
       canvas.removeEventListener("pointerdown", start);
       canvas.removeEventListener("pointermove", drag);
+      canvas.removeEventListener("pointerup", end);
       canvas.removeEventListener("lostpointercapture", end);
       canvas.removeEventListener("dblclick", reset);
       canvas.removeEventListener("keydown", keydown);
