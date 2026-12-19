@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Yuntu 云途",
+  "short_name": "云途",
+  "lang": "zh-CN",
+  "description": "规划从广州出发到白云机场 T2 登机口的行程，查看航站楼地图与服务设施。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#225de2",
+  "icons": [
+    {
+      "src": "/app/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

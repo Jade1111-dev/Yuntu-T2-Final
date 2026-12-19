@@ -1,0 +1,568 @@
+/* The host chooses a place for the launcher in the map toolbar. */
+button.sim-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  gap: 7px;
+  height: 42px;
+  padding: 0 13px;
+  background: #fffffff5;
+  border: 1px solid #dce5f3;
+  color: #174eb7;
+  box-shadow: 0 3px 12px #10274818;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  pointer-events: auto;
+}
+button.sim-open:hover:not(:disabled) {
+  border-color: #b8cff6;
+  color: #1449b1;
+  background: #eef4ff;
+}
+button.sim-open svg {
+  width: 18px;
+  height: 18px;
+}
+dialog.sim-drawer {
+  --sim-ink: #122746;
+  --sim-blue: #1e5ee1;
+  --sim-muted: #5a708d;
+  --sim-border: #dfe7f3;
+  --sim-tint: #ecf3ff;
+  position: fixed;
+  inset: 0 20px 0 auto;
+  width: min(376px, calc(100vw - 24px));
+  max-width: none;
+  height: max-content;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #dce5f5;
+  border-radius: 22px;
+  color: var(--sim-ink);
+  box-shadow:
+    0 20px 70px #0b244c35,
+    0 4px 14px #0b244c12;
+  pointer-events: auto;
+  text-align: left;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+}
+dialog.sim-drawer::backdrop {
+  background: #081a352e;
+  backdrop-filter: none;
+}
+
+.sim-surface {
+  padding: 18px 20px 20px;
+}
+.sim-drawer button {
+  font:
+    600 14px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+  border: 1px solid transparent;
+  background: #fff;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--sim-ink);
+  padding: 8px;
+  touch-action: manipulation;
+  transition:
+    color 0.12s,
+    background 0.12s;
+}
+.sim-drawer button:hover:not(:disabled) {
+  background: #f2f6fe;
+  color: #164bbe;
+  border-color: transparent;
+}
+.sim-drawer button:focus-visible {
+  outline: 3px solid #6b9dfa;
+  outline-offset: 1px;
+}
+.sim-drawer svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.sim-top,
+.sim-meta,
+.sim-caption,
+.sim-pass-title,
+.sim-pass-body,
+.sim-receipt,
+.sim-station,
+.sim-task-title {
+  display: flex;
+  align-items: center;
+}
+.sim-top {
+  gap: 5px;
+  margin: 0 -4px 14px;
+}
+.sim-top button {
+  width: 36px;
+  height: 36px;
+  color: #536781;
+}
+.sim-top button:last-child {
+  margin-left: auto;
+}
+.sim-title {
+  font-size: 20px;
+  font-weight: 710;
+  letter-spacing: -0.4px;
+  margin-left: 4px;
+  outline: none;
+}
+.sim-meta {
+  background: var(--sim-tint);
+  color: #174da7;
+  padding: 11px 12px;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 620;
+  border-radius: 11px;
+}
+.sim-meta span,
+.sim-pass-title span {
+  margin-left: auto;
+}
+.sim-list {
+  margin: 6px -8px 10px;
+}
+.sim-drawer .sim-row {
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+  padding: 18px 8px;
+  position: relative;
+}
+.sim-row + .sim-row::before {
+  content: "";
+  height: 1px;
+  background: #eaf0f6;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+}
+.sim-row .sim-symbol {
+  display: grid;
+  place-items: center;
+  background: var(--sim-tint);
+  color: var(--sim-blue);
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+.sim-symbol[data-key="check"] {
+  color: #975d04;
+  background: #fff3d8;
+}
+.sim-symbol[data-key="sec"] {
+  color: #08786a;
+  background: #e0f6ee;
+}
+.sim-drawer .sim-symbol svg {
+  width: 21px;
+  height: 21px;
+}
+.sim-row .sim-line {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.25px;
+}
+.sim-line small,
+.sim-station small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--sim-muted);
+  font-weight: 450;
+  margin-top: 4px;
+  letter-spacing: 0;
+}
+.sim-row .sim-tag {
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--sim-muted);
+}
+.sim-tag[data-state="done"] {
+  color: #00725f;
+}
+.sim-tag[data-state="active"] {
+  color: var(--sim-blue);
+}
+.sim-row > svg {
+  margin-left: -5px;
+  color: #637b98;
+  width: 16px;
+}
+.sim-drawer .sim-return,
+.sim-drawer .sim-primary {
+  width: 100%;
+  height: 46px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 640;
+  border-radius: 12px;
+}
+.sim-drawer .sim-return {
+  border-color: var(--sim-border);
+  color: #294672;
+}
+.sim-drawer .sim-primary {
+  background: var(--sim-blue);
+  color: white;
+  margin-top: 18px;
+}
+.sim-drawer .sim-primary:disabled {
+  background: #e8edf5;
+  color: #61738b;
+  opacity: 1;
+}
+.sim-drawer .sim-primary:hover:not(:disabled) {
+  background: #134cbf;
+  color: white;
+}
+.sim-caption {
+  font-weight: 640;
+  color: #263f63;
+  margin: 18px 0 9px;
+}
+.sim-switch,
+.sim-roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sim-switch {
+  border-radius: 13px;
+  padding: 4px;
+  background: #eff3f9;
+}
+.sim-switch button {
+  background: transparent;
+  color: #5b708e;
+  font-size: 13px;
+  min-height: 37px;
+}
+.sim-switch button[aria-pressed="true"],
+.sim-drawer .sim-switch button[aria-pressed="true"]:hover {
+  background: white;
+  color: var(--sim-blue);
+  box-shadow: 0 2px 6px #1027481c;
+}
+.sim-roles button {
+  height: 68px;
+  border-color: var(--sim-border);
+  font-size: 13px;
+  flex-direction: column;
+  gap: 4px;
+}
+.sim-roles button[aria-pressed="true"],
+.sim-drawer .sim-roles button[aria-pressed="true"]:hover {
+  color: #1957c9;
+  background: var(--sim-tint);
+  border-color: #8eb4fc;
+}
+.sim-speech,
+.sim-copy,
+.sim-hint {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 450;
+  color: var(--sim-muted);
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+.sim-speech {
+  color: #213d65;
+  padding: 12px;
+  background: #eff5fd;
+  border-radius: 12px;
+}
+.sim-hint {
+  color: #814e12;
+  background: #fff4df;
+  padding: 12px 14px;
+  border-radius: 11px;
+}
+.sim-station {
+  padding: 15px;
+  gap: 12px;
+  border-radius: 13px;
+  background: var(--sim-ink);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 660;
+}
+.sim-station svg {
+  color: #b7d2ff;
+  width: 23px;
+  height: 23px;
+}
+.sim-station small {
+  color: #c5d8f4;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.sim-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 19px 0 18px;
+}
+.sim-steps > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  color: var(--sim-muted);
+  font-size: 12px;
+  gap: 6px;
+}
+.sim-steps > div:not(:last-child)::after {
+  content: "";
+  height: 2px;
+  position: absolute;
+  left: calc(50% + 17px);
+  right: calc(-50% + 17px);
+  top: 12px;
+  background: var(--sim-border);
+}
+.sim-steps > div[data-pass="true"]::after {
+  background: #83cbba;
+}
+.sim-steps span {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 50%;
+  background: #edf2f8;
+}
+.sim-steps [aria-current="step"] {
+  color: var(--sim-blue);
+  font-weight: 650;
+}
+.sim-steps [aria-current="step"] span {
+  background: var(--sim-blue);
+  color: white;
+}
+.sim-steps [data-pass="true"] {
+  color: #007463;
+}
+.sim-steps [data-pass="true"] span {
+  background: #ddf5ee;
+}
+.sim-steps svg {
+  width: 15px;
+  height: 15px;
+}
+.sim-task {
+  border-radius: 13px;
+  padding: 13px 15px;
+  background: #f2f6fd;
+}
+.sim-task-title {
+  font-size: 15px;
+  font-weight: 670;
+  gap: 7px;
+}
+.sim-task-title svg {
+  color: var(--sim-blue);
+}
+.sim-task .sim-copy {
+  margin-top: 5px;
+}
+.sim-pass {
+  background: var(--sim-ink);
+  color: white;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.sim-pass-title {
+  gap: 7px;
+  margin: 0 16px;
+  border-bottom: 1px dashed #ffffff5e;
+  padding: 15px 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.sim-pass-title span {
+  font-size: 11px;
+  color: #c7d6ef;
+  letter-spacing: 1px;
+}
+.sim-pass-body {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px 15px;
+  font-size: 12px;
+  color: #c7d6ef;
+}
+.sim-pass-body b {
+  display: block;
+  color: white;
+  font-size: 22px;
+}
+.sim-bars {
+  width: 70px;
+  height: 43px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ecf3ff 0px 3px,
+    transparent 3px 5px,
+    #ecf3ff 5px 6px,
+    transparent 6px 9px,
+    #ecf3ff 9px 11px,
+    transparent 11px 12px
+  );
+}
+.sim-receipt {
+  padding: 11px 16px;
+  background: #dff6ee;
+  color: #006651;
+  gap: 8px;
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  button.sim-open {
+    height: 38px;
+    font-size: 12px;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  button.sim-open svg {
+    width: 16px;
+    height: 16px;
+  }
+  dialog.sim-drawer {
+    inset: auto 0 0;
+    width: min(440px, 100vw);
+    margin: auto auto 0;
+    max-height: calc(100dvh - 10px);
+    border-radius: 21px 21px 0 0;
+  }
+  .sim-surface {
+    padding: 13px 16px max(14px, env(safe-area-inset-bottom));
+  }
+  .sim-top {
+    margin-bottom: 10px;
+  }
+  .sim-title {
+    font-size: 18px;
+  }
+  .sim-drawer .sim-row {
+    padding: 14px 8px;
+  }
+  .sim-drawer .sim-primary {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .sim-drawer .sim-row {
+    gap: 7px;
+  }
+  .sim-row .sim-line {
+    font-size: 15px;
+  }
+  .sim-row .sim-symbol {
+    height: 34px;
+    width: 34px;
+  }
+  .sim-line small {
+    font-size: 11px;
+  }
+  .sim-meta {
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) {
+  dialog.sim-drawer {
+    max-height: calc(100dvh - 12px);
+  }
+  .sim-meta {
+    padding: 7px 12px;
+  }
+  .sim-speech {
+    padding: 9px;
+  }
+  .sim-drawer .sim-return {
+    height: 40px;
+  }
+  .sim-caption {
+    margin-bottom: 5px;
+  }
+  .sim-surface {
+    padding: 9px 15px 12px;
+  }
+  .sim-top {
+    margin-bottom: 6px;
+  }
+  .sim-station {
+    padding: 9px 12px;
+  }
+  .sim-steps {
+    margin: 10px 0;
+  }
+  .sim-drawer .sim-row {
+    padding: 11px 8px;
+  }
+  .sim-drawer .sim-primary {
+    margin-top: 10px;
+    height: 41px;
+  }
+  .sim-list {
+    margin: 2px -8px 6px;
+  }
+  .sim-caption {
+    margin-top: 7px;
+  }
+  .sim-roles button {
+    height: 51px;
+  }
+  .sim-speech,
+  .sim-copy {
+    font-size: 13px;
+    margin-top: 6px;
+  }
+}
+
+/* Dock over the itinerary, leaving the passenger's view in the map visible. */
+@media (min-width: 781px), (max-height: 510px) and (orientation: landscape) {
+  .t2-shell dialog.sim-drawer {
+    inset: 0 auto 0 12px;
+    width: min(376px, max(300px, 48vw));
+    max-width: calc(100vw - 24px);
+    margin: auto 0;
+    border-radius: 20px;
+  }
+}

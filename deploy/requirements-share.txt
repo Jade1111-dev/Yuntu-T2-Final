@@ -1,0 +1,4 @@
+# Official Pinggy SDK wheels, universal macOS and Linux x86_64 (integration tests).
+pinggy==0.4.0 \
+    --hash=sha256:bac86886e7fde693948ec87b3d087cf0daead7cb65ea8c2c6d80b02bca9190f7 \
+    --hash=sha256:d298b05a931d4ab54f130510498a3b3375c3702acde5fb4e08b68774bf880593

@@ -1,0 +1,106 @@
+.trip-interests {
+  margin: 6px 0 14px;
+  font-size: 13px;
+}
+.trip-interests .interest-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+}
+.trip-interests small {
+  color: #586a84;
+  font-size: 12px;
+}
+.trip-interests > small {
+  display: block;
+  margin-top: 6px;
+}
+.trip-interests .interest-heading button {
+  margin-left: auto;
+  padding: 8px 4px;
+  border: 0;
+  color: #2255b4;
+  font-size: 12px;
+}
+.trip-interests .interest-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.trip-interests .interest-choices button {
+  position: relative;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 2px;
+  min-height: 60px;
+  border: 1px solid #d7e1ef;
+  border-radius: 12px;
+  color: #324866;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trip-interests .interest-choices button > svg:first-child {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+.trip-interests .interest-choices button:hover:not(:disabled) {
+  background: #f5f8ff;
+  border-color: #99b6ee;
+  color: #174eb3;
+}
+.trip-interests .interest-choices button[aria-pressed="true"],
+.trip-interests
+  .interest-choices
+  button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #edf4ff;
+  border-color: #5484ec;
+  color: #174fc0;
+}
+.trip-interests .interest-choices button:disabled {
+  background: #f5f7fa;
+  color: #77859b;
+  border-color: #e3e8f0;
+  opacity: 1;
+}
+.trip-interests .interest-tick {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 15px;
+  height: 15px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: white;
+  stroke-width: 3;
+}
+.trip-interests .interest-details {
+  margin-top: 9px;
+  display: grid;
+  gap: 6px;
+}
+.trip-interests .interest-details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 102px;
+  gap: 8px;
+  align-items: center;
+  font-weight: 550;
+}
+.trip-interests .interest-details > div select {
+  min-width: 0;
+  min-height: 40px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 8px;
+  border-color: #dce5f1;
+  background: #f6f9fe;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .trip-interests .interest-details > div select {
+    min-height: 44px;
+  }
+}

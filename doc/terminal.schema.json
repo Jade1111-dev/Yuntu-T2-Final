@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "src": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Src",
+          "type": "string"
+        },
+        "dst": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Dst",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "walk",
+            "elevator",
+            "stairs",
+            "escalator",
+            "ramp"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "via_m": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "title": "Via M",
+          "type": "array"
+        },
+        "distance_m": {
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Distance M",
+          "type": "number"
+        },
+        "extra_s": {
+          "default": 0,
+          "maximum": 7200,
+          "minimum": 0,
+          "title": "Extra S",
+          "type": "integer"
+        },
+        "both": {
+          "default": false,
+          "title": "Both",
+          "type": "boolean"
+        },
+        "step_free": {
+          "default": false,
+          "title": "Step Free",
+          "type": "boolean"
+        },
+        "open": {
+          "default": true,
+          "title": "Open",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "src",
+        "dst",
+        "kind",
+        "distance_m"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "dropoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Geo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "handoff_radius_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 500,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Radius M"
+        },
+        "transfer_s": {
+          "maximum": 7200,
+          "minimum": 0,
+          "title": "Transfer S",
+          "type": "integer"
+        },
+        "step_free_transfer": {
+          "default": false,
+          "title": "Step Free Transfer",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "node",
+        "transfer_s"
+      ],
+      "title": "Entry",
+      "type": "object"
+    },
+    "Floor": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "model_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Model Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "model_sha256"
+      ],
+      "title": "Floor",
+      "type": "object"
+    },
+    "Gate": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Node",
+          "type": "string"
+        },
+        "checkpoints": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Checkpoints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "node",
+        "checkpoints"
+      ],
+      "title": "Gate",
+      "type": "object"
+    },
+    "Geo": {
+      "additionalProperties": false,
+      "properties": {
+        "lng": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lng",
+          "type": "number"
+        },
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lng",
+        "lat"
+      ],
+      "title": "Geo",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "floor": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Floor",
+          "type": "string"
+        },
+        "xyz_m": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Xyz M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "floor",
+        "xyz_m"
+      ],
+      "title": "Node",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "airport": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Airport",
+      "type": "string"
+    },
+    "terminal": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Terminal",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "training",
+        "surveyed"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "verified_by": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Verified By"
+    },
+    "frame": {
+      "const": "glTF-m-Y-up",
+      "title": "Frame",
+      "type": "string"
+    },
+    "floors": {
+      "items": {
+        "$ref": "#/$defs/Floor"
+      },
+      "minItems": 1,
+      "title": "Floors",
+      "type": "array"
+    },
+    "nodes": {
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$": {
+          "$ref": "#/$defs/Node"
+        }
+      },
+      "title": "Nodes",
+      "type": "object"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "minItems": 1,
+      "title": "Edges",
+      "type": "array"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "minItems": 1,
+      "title": "Entries",
+      "type": "array"
+    },
+    "gates": {
+      "items": {
+        "$ref": "#/$defs/Gate"
+      },
+      "minItems": 1,
+      "title": "Gates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "airport",
+    "terminal",
+    "source",
+    "frame",
+    "floors",
+    "nodes",
+    "edges",
+    "entries",
+    "gates"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

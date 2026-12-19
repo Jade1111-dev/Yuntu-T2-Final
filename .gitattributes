@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.csv -text
+*.sqlite binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.mp4 binary

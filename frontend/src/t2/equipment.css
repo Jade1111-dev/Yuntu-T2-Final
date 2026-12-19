@@ -1,0 +1,145 @@
+.equipment-toggle {
+  position: relative;
+  white-space: nowrap;
+}
+.equipment-toggle[data-held="true"]:not([aria-expanded="true"]) {
+  background: #e5f6ee;
+  color: #10654e;
+  border-color: #bce3d6;
+}
+.t2-info.equipment-panel {
+  background: white;
+}
+.equipment-reference,
+.equipment-option strong,
+.equipment-panel .equipment-all,
+.equipment-prompts,
+.t2-play {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.equipment-panel svg,
+.t2-question .equipment-locate svg,
+.t2-play svg {
+  width: 16px;
+  height: 16px;
+}
+.equipment-panel .t2-row {
+  justify-content: space-between;
+}
+.equipment-panel p[role="alert"] {
+  border-radius: 9px;
+  color: #994318;
+  background: #fff0df;
+  padding: 9px 12px;
+}
+.equipment-option {
+  background: #f4f7fc;
+  border: 1px solid #e1eaf6;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin-bottom: 10px;
+}
+.equipment-option strong {
+  font-size: 15px;
+  gap: 8px;
+}
+.equipment-option strong svg {
+  color: var(--blue);
+  width: 19px;
+  height: 19px;
+}
+.equipment-option p {
+  color: #405572;
+  margin: 6px 0 10px;
+}
+.equipment-option button,
+.equipment-panel .equipment-all,
+.equipment-prompts button {
+  color: #1b52c9;
+  font-size: 13px;
+  padding: 6px 10px;
+  gap: 6px;
+  border-color: #d9e4f8;
+}
+.equipment-panel .equipment-all {
+  width: 100%;
+  justify-content: center;
+  padding: 9px;
+}
+.equipment-panel small {
+  display: block;
+  color: var(--sub);
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.equipment-prompts {
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.t2-question .equipment-locate {
+  grid-column: 1/-1;
+  gap: 6px;
+  margin-top: -5px;
+  padding: 9px;
+}
+.t2-commands .t2-play {
+  background: var(--blue);
+  color: white;
+  border: none;
+  font-size: 13px;
+  padding: 7px 11px;
+  flex: none;
+}
+.t2-play svg {
+  fill: currentColor;
+}
+@media (max-width: 920px) {
+  .t2-top {
+    gap: 9px;
+  }
+  .t2-commands .t2-guide b {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 780px) {
+  .t2-commands .t2-play {
+    padding: 5px 7px;
+    margin-right: 5px;
+  }
+  .t2-play span {
+    display: none;
+  }
+  .equipment-toggle[data-held="true"]::after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00a678;
+    border: 1px solid #fff;
+  }
+}
+@media (max-width: 440px) {
+  .t2-source span {
+    display: none;
+  }
+  .t2-top .t2-source svg {
+    display: block;
+  }
+  .t2-top {
+    gap: 6px;
+  }
+}
+@media (max-width: 350px) {
+  .t2-top .t2-airport {
+    display: none;
+  }
+}

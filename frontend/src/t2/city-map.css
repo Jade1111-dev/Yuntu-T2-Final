@@ -1,0 +1,310 @@
+.city-map {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  container: city / size;
+  background: #edf0e7;
+  color: #162f50;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cm-canvas,
+.cm-touch {
+  position: absolute;
+  inset: 0;
+}
+.cm-touch {
+  cursor: grab;
+  touch-action: none;
+}
+.cm-touch:active {
+  cursor: grabbing;
+}
+.cm-touch:focus-visible {
+  outline: 3px solid #2875dc;
+  outline-offset: -3px;
+}
+.cm-labels text {
+  fill: #536a81;
+  font-weight: 600;
+  stroke: #fff;
+  stroke-opacity: 0.8;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.cm-labels .cm-district text {
+  letter-spacing: 0.08em;
+  fill: #516478;
+  font-weight: 660;
+}
+.cm-labels .cm-city text {
+  letter-spacing: 0.05em;
+  font-weight: 750;
+  fill: #34475d;
+}
+.cm-labels .cm-water text {
+  fill: #3585aa;
+  stroke: #d8f4ff;
+}
+.cm-labels .cm-park text {
+  fill: #2e8160;
+  stroke: #eaffea;
+}
+.cm-labels .cm-site text {
+  fill: #3164a1;
+}
+.cm-labels .cm-road rect {
+  fill: #589880;
+  stroke: white;
+  stroke-width: 1.3;
+}
+.cm-labels .cm-road text {
+  fill: white;
+  stroke: none;
+}
+.cm-halo {
+  stroke: #fff;
+  stroke-width: 10;
+}
+.cm-line {
+  stroke: #2464e9;
+  stroke-width: 6.5;
+}
+.cm-line .transit {
+  stroke: #354edd;
+}
+.cm-line .walking {
+  stroke-width: 5;
+  stroke-dasharray: 0.6 8;
+  stroke: #d57516;
+}
+.cm-line .muted {
+  stroke: #9caeca;
+  stroke-width: 4;
+}
+.cm-halo .muted {
+  stroke-width: 6;
+}
+.cm-origin,
+.city-map .cm-terminal,
+.cm-controls,
+.cm-north {
+  position: absolute;
+  border: 1px solid #d3dee8;
+  border-radius: 12px;
+  background: #fffffffa;
+  box-shadow:
+    0 3px 12px #20395516,
+    0 1px 3px #20395512;
+}
+.cm-north {
+  top: 14px;
+  left: 14px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 40px;
+  height: 52px;
+  border-radius: 15px;
+  color: #28496f;
+  font-size: 11px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.cm-north svg {
+  width: 21px;
+  height: 21px;
+}
+.cm-controls {
+  display: grid;
+  bottom: 17px;
+  right: 17px;
+  border-radius: 14px;
+  padding: 3px;
+}
+.city-map .cm-controls button {
+  width: 39px;
+  height: 40px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #1b385c;
+}
+.city-map .cm-controls button:hover {
+  background: #e8f2ff;
+  color: #215acc;
+}
+.city-map .cm-controls button:last-child {
+  margin-top: 5px;
+  position: relative;
+}
+.city-map .cm-controls button:last-child::before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  left: 4px;
+  right: 4px;
+  top: -3px;
+  background: #e1e7ef;
+}
+.city-map .cm-terminal {
+  transform: translateX(-50%);
+  text-align: left;
+  background: #18395f;
+  color: white;
+  border-color: #fff;
+  font-size: 14px;
+  gap: 8px;
+  padding: 0 9px;
+  white-space: nowrap;
+  box-shadow: 0 5px 16px #132e5733;
+}
+.city-map .cm-terminal:hover:not(:disabled) {
+  background: #114fad;
+  color: #fff;
+}
+.cm-terminal span {
+  display: grid;
+  gap: 2px;
+  line-height: 1.3;
+}
+.cm-terminal small {
+  font-size: 11px;
+  color: #d2e8ff;
+  font-weight: 520;
+}
+.cm-terminal svg:last-child {
+  width: 15px;
+}
+.cm-terminal svg:first-child {
+  width: 22px;
+  height: 22px;
+}
+.cm-dot,
+.cm-live,
+.city-map button.cm-to {
+  display: block;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 1px 5px #13396738,
+    0 0 0 6px #1265f821;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #13866e;
+}
+.city-map button.cm-to {
+  background: #225de2;
+}
+.city-map button.cm-to::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+}
+.city-map button.cm-to:hover:not(:disabled) {
+  background: #18395f;
+  border-color: white;
+}
+.cm-origin {
+  transform: translateX(-50%);
+  color: #113c36;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+  height: 29px;
+  border-radius: 9px;
+  line-height: 27px;
+  pointer-events: none;
+}
+.cm-live {
+  pointer-events: none;
+  background: #ec532d;
+  width: 18px;
+  height: 18px;
+  box-shadow:
+    0 2px 4px #9332173b,
+    0 0 0 6px #ff5c302e;
+}
+.cm-credit {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  pointer-events: none;
+  font-size: 11px;
+  font-weight: 550;
+  color: #516479;
+  text-shadow:
+    0 1px 1px white,
+    0 -1px 1px white,
+    1px 0 1px white,
+    -1px 0 1px white;
+}
+.cm-credit div {
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px;
+  height: 8px;
+  margin-bottom: 7px;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 0;
+}
+@container city (width<590px) or (height<440px) {
+  .cm-north {
+    top: 8px;
+    left: 8px;
+    transform-origin: 0 0;
+    transform: scale(0.82);
+  }
+  .cm-credit {
+    left: 8px;
+    bottom: 6px;
+    font-size: 10px;
+  }
+  .cm-controls {
+    bottom: 8px;
+    right: 8px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+  .city-map .cm-controls button {
+    width: 34px;
+    height: 34px;
+  }
+  .city-map .cm-terminal {
+    font-size: 12.5px;
+    gap: 5px;
+    padding: 0 5px;
+    border-radius: 10px;
+  }
+  .cm-terminal svg:first-child {
+    width: 17px;
+    height: 17px;
+  }
+  .cm-origin {
+    font-size: 12px;
+    height: 25px;
+    line-height: 23px;
+  }
+  .cm-halo {
+    stroke-width: 9;
+  }
+  .cm-line {
+    stroke-width: 5.7;
+  }
+  .cm-dot,
+  .city-map button.cm-to {
+    width: 17px;
+    height: 17px;
+  }
+}

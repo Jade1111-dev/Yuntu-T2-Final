@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#225de2" />
+    <meta name="apple-mobile-web-app-title" content="云途" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>校内试用 · Yuntu 云途</title>
+    <link rel="icon" href="/app/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/app/campus.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/app/icon.svg" width="40" height="40" alt="" />
+        Yuntu 云途
+        <span>校内试用</span>
+      </header>
+      <section aria-label="广州白云机场 T2">
+        <div>
+          <p>广州白云国际机场</p>
+          <strong>CAN <small>/</small> T2</strong>
+        </div>
+        <svg aria-hidden="true" viewBox="0 0 160 76" fill="none">
+          <g stroke="currentColor" stroke-width="1.6">
+            <circle cx="8" cy="61" r="4" />
+            <path d="M18 60Q64 20 116 32" stroke-dasharray="5 5" />
+          </g>
+          <path
+            d="M121 27h9l-7-16h5l12 16h11q5 0 7 4-2 4-7 4h-11l-12 16h-5l7-16h-9l-4 5h-4l2-9-2-9h4Z"
+            fill="currentColor"
+            transform="rotate(10 135 30)"
+          />
+        </svg>
+      </section>
+      <form method="post" action="/campus/enter">
+        <h1>欢迎使用云途</h1>
+        <p>连接校园网后，输入项目组提供的试用口令。</p>
+        <label for="code">校内试用口令</label>
+        <input
+          id="code"
+          name="code"
+          type="password"
+          required
+          autocomplete="off"
+          maxlength="128"
+          placeholder="输入或粘贴口令"
+          aria-describedby="error"
+        />
+        <div id="error" role="alert"><!--error--></div>
+        <button type="submit">
+          进入行程规划 <span aria-hidden="true">→</span>
+        </button>
+      </form>
+      <footer>试用请用示例航班，无需上传真实机票。</footer>
+    </main>
+  </body>
+</html>

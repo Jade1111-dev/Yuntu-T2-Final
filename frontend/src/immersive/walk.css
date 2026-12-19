@@ -1,0 +1,72 @@
+.t2-walkview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(155deg, #173856, #0a1733);
+  color: white;
+  isolation: isolate;
+}
+.t2-walkview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  outline-offset: -4px;
+}
+.t2-walkview canvas:active {
+  cursor: grabbing;
+}
+.t2-walkview canvas:focus-visible {
+  outline: 3px solid #ffdc71;
+}
+.t2-walkstatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  inset: 0;
+  gap: 10px;
+  color: #f1f7ff;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.6;
+  background: linear-gradient(155deg, #173856, #0a1733);
+}
+.t2-walkstatus svg {
+  color: #ffe09b;
+  animation: walkspin 1.1s linear infinite;
+}
+@keyframes walkspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.t2-walkview button.t2-walkreset {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 20%;
+  border-radius: 999px;
+  color: white;
+  padding: 10px 15px;
+  gap: 7px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  background: rgba(9, 28, 52, 0.9);
+  border: 1px solid #ffffff69;
+  cursor: pointer;
+}
+.t2-walkview button.t2-walkreset:hover {
+  color: #ffdc71;
+  background: #11294c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t2-walkstatus svg {
+    animation: none;
+  }
+}

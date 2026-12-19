@@ -1,0 +1,51 @@
+.scene-host,
+.scene-labels,
+.scene-status {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.scene-host canvas {
+  display: block;
+  touch-action: none;
+}
+.scene-labels {
+  pointer-events: none;
+}
+.scene-labels .scene-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #fffffff2;
+  color: #334a5d;
+  font-size: 11px;
+  white-space: nowrap;
+  line-height: 16px;
+  font-weight: 650;
+  box-shadow: 0 2px 6px #172c4224;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid #fff;
+}
+.scene-labels button.scene-pin {
+  pointer-events: auto;
+}
+.scene-labels .route-pin {
+  background: #144f9e;
+  color: white;
+}
+.scene-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-direction: column;
+  text-align: center;
+  padding: 28px;
+  color: #53657a;
+}
+@media (max-width: 520px) {
+  .scene-labels .scene-pin {
+    font-size: 10px;
+    padding: 2px 5px;
+  }
+}

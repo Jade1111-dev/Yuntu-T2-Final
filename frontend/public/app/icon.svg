@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Yuntu 云途</title>
+  <!-- Export at 192 and 512 px. Fill the corners with #225de2 for the
+       180 px Apple icon and the 512 px maskable icon. -->
+  <rect width="100" height="100" rx="23" fill="#225de2" />
+  <g fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m19 51 4-2q3-1.5 6 0l4 2 5-2.5-10-20 4-2q4-2 8 1l13 10q3 2 6 .5l10-5q6-3 12 1-1 7-8 10.5l-38 19q-3 1.5-6 1L25 63Z" />
+    <path d="M23 75h54" />
+  </g>
+</svg>

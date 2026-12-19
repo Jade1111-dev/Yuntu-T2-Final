@@ -1,0 +1,133 @@
+:root {
+  font:
+    16px/1.6 system-ui,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: #172d50;
+  background: #f2f6fc;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 16px
+    max(20px, env(safe-area-inset-bottom));
+}
+main {
+  --pad: clamp(19px, 6vw, 32px);
+  width: min(100%, 428px);
+  background: white;
+  border-radius: 22px;
+  border: 1px solid #d9e3f1;
+  box-shadow: 0 16px 55px #263c6410;
+  overflow: hidden;
+}
+header,
+section {
+  display: flex;
+  align-items: center;
+  padding: 22px var(--pad);
+}
+header {
+  font-size: 20px;
+  font-weight: 750;
+  gap: 10px;
+}
+header span {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 3px 9px;
+  color: #225de2;
+  background: #edf3ff;
+  border-radius: 7px;
+}
+section {
+  background: linear-gradient(105deg, #184dbd, #2869f4);
+  color: white;
+  justify-content: space-between;
+}
+section p {
+  margin: 0;
+  font-size: 14px;
+}
+section strong {
+  font:
+    700 clamp(24px, 7vw, 31px) / 1.3 system-ui,
+    sans-serif;
+  letter-spacing: 1px;
+}
+small {
+  font-weight: 400;
+  opacity: 0.55;
+}
+svg {
+  width: 43%;
+}
+form {
+  padding: 24px var(--pad);
+}
+h1 {
+  font-size: 22px;
+  margin: 0;
+}
+form p,
+footer {
+  margin: 5px 0 20px;
+  color: #536985;
+  font-size: 14px;
+}
+label {
+  font-weight: 650;
+  font-size: 14px;
+}
+input,
+button {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  padding: 11px 14px;
+  border-radius: 11px;
+}
+input {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid #c4d2e8;
+  background: #f7f9fd;
+}
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid #80aaff;
+  outline-offset: 2px;
+}
+[role="alert"]:not(:empty) {
+  margin-top: 8px;
+  color: #a8331b;
+  font-size: 14px;
+}
+button {
+  cursor: pointer;
+  margin-top: 18px;
+  border: none;
+  background: #225de2;
+  color: white;
+  font-weight: 650;
+}
+button:hover {
+  background: #184dbd;
+}
+button span {
+  margin-left: 5px;
+}
+footer {
+  margin: 0 var(--pad);
+  padding: 16px 0 18px;
+  border-top: 1px dashed #c4d2e8;
+  text-align: center;
+  font-size: 13px;
+}

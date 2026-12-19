@@ -1,0 +1,38 @@
+# Local Python and JavaScript tooling
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+
+# Local settings, secrets and editor files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+
+# Temporary database files
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+
+# Local sessions and browser checks
+/.rbcc/
+*.sqlite.keys/
+
+# Pilot server data, TLS and signing keys
+*.sqlite
+*.key
+*.pem
+*.cer
+*.p12

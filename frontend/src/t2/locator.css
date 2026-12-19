@@ -1,0 +1,77 @@
+button.t2-locator {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  right: 16px;
+  bottom: 16px;
+  width: 168px;
+  height: 118px;
+  max-height: 32%;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid white;
+  border-radius: 16px;
+  box-shadow:
+    0 3px 15px #10244138,
+    0 0 0 1px #142d5024;
+  background: #dce6f3;
+  color: #1e395b;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.t2-locator > * {
+  pointer-events: none;
+}
+button.t2-locator > svg {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+button.t2-locator > span {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  background: #fffffff2;
+  box-shadow: 0 1px 4px #152e5026;
+  border-radius: 7px;
+  padding: 5px 7px;
+  top: 5px;
+  left: 5px;
+}
+button.t2-locator > span:last-child {
+  inset: auto 5px 5px auto;
+  color: #174fc3;
+}
+button.t2-locator > span svg {
+  width: 1em;
+  height: 1em;
+}
+button.t2-locator:is(:hover, :focus-visible) {
+  border-color: #76a8ff;
+  background: #dce6f3;
+}
+@container (max-width: 600px) {
+  button.t2-locator {
+    width: 100px;
+    height: 78px;
+    right: 8px;
+    bottom: 10px;
+    border-width: 2px;
+    border-radius: 12px;
+  }
+  button.t2-locator > span {
+    top: 3px;
+    left: 3px;
+    font-size: 10px;
+    padding: 3px 4px;
+    gap: 2px;
+    border-radius: 5px;
+  }
+  button.t2-locator > span:last-child {
+    inset: auto 3px 3px auto;
+  }
+}

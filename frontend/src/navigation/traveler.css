@@ -1,0 +1,95 @@
+.t2-floor-map .fm-traveler.traveler-drag-handle,
+.scene-host .scene-traveler.traveler-drag-handle {
+  --grab-radius: 20px;
+  width: calc(2 * var(--grab-radius));
+  height: calc(2 * var(--grab-radius));
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+  z-index: 2;
+}
+.scene-host .scene-traveler.traveler-drag-handle {
+  top: calc(-1 * var(--grab-radius));
+  left: calc(-1 * var(--grab-radius));
+}
+.traveler-drag-handle::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--grab-radius) - 10px);
+  background: #ed502c;
+  border: 3px solid white;
+  box-shadow:
+    0 1px 5px #65240e50,
+    0 0 0 5px #ed502c33;
+  border-radius: 50%;
+}
+@media (any-pointer: coarse) {
+  .t2-floor-map .fm-traveler.traveler-drag-handle,
+  .scene-host .scene-traveler.traveler-drag-handle {
+    --grab-radius: 24px;
+  }
+}
+.traveler-drag-handle:focus-visible::after,
+.traveler-drag-handle:hover::after {
+  outline: 2px solid #b9451d;
+  outline-offset: 3px;
+}
+.traveler-drag-handle[aria-pressed="true"] {
+  cursor: grabbing;
+  opacity: 0.63;
+}
+.scene-host[data-moving-traveler] ~ .camera-toolbar,
+.t2-floor-map[data-moving-traveler] .fm-tools {
+  pointer-events: none;
+}
+.traveler-drag-layer {
+  --mark: #e34e22;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  cursor: grabbing;
+  touch-action: none;
+  user-select: none;
+}
+.traveler-drag-layer[data-valid="false"] {
+  --mark: #61708a;
+  cursor: not-allowed;
+}
+.traveler-drag-link {
+  position: absolute;
+  height: 0;
+  border-top: 2px dashed var(--mark);
+  filter: drop-shadow(0 1px 1px white);
+  transform-origin: left center;
+}
+.traveler-drag-ghost {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 21px;
+  height: 21px;
+  background: var(--mark);
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--mark),
+    0 2px 12px #1738584a;
+}
+.traveler-drag-hint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+  background: #1b3655;
+  white-space: nowrap;
+  box-shadow: 0 2px 12px #17375830;
+}

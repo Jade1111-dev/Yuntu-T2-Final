@@ -1,0 +1,123 @@
+:root {
+  font:
+    15px/1.5 "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #202329;
+  background: #f4f7fb;
+  --ink: #202329;
+  --blue: #225de2;
+  --accent: #225de2;
+  --sub: #656970;
+  --border: #dce3ed;
+  --paper: white;
+  --soft: #eeebe5;
+  --space: 20px;
+  font-variant-numeric: tabular-nums;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--accent);
+}
+button,
+select,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+select {
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 14px;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: #eeebe4;
+  border-color: #b7b1a5;
+  color: var(--blue);
+}
+button:disabled,
+select:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #638ac6;
+  outline-offset: 2px;
+}
+button svg,
+h2 svg,
+h3 svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+a {
+  color: var(--blue);
+}
+.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.primary:hover:not(:disabled) {
+  background: #414751;
+  color: white;
+}
+.plain {
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  color: var(--blue);
+}
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--paper);
+  width: min(94%, 570px);
+  max-height: 90dvh;
+  padding: 24px;
+  color: inherit;
+  box-shadow: 0 16px 60px #203c3a30;
+}
+dialog::backdrop {
+  background: #172c2b70;
+  backdrop-filter: blur(3px);
+}
+dialog p {
+  margin: 10px 0;
+  color: var(--sub);
+  font-size: 13px;
+}

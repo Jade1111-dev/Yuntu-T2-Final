@@ -1,0 +1,224 @@
+.t2-shell .travel-entry {
+  display: flex;
+  width: 100%;
+  color: var(--ink);
+  background: #f2f6ff;
+  border: 1px solid #dce7ff;
+  border-radius: 14px;
+  padding: 12px;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+.t2-shell .travel-entry:hover:not(:disabled) {
+  border-color: #91b3ff;
+  background: #edf3ff;
+}
+.travel-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: #e1ebff;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.travel-entry strong,
+.travel-entry small {
+  display: block;
+}
+.t2-shell .travel-entry small {
+  color: #546685;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+.travel-entry b {
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.travel-entry b svg {
+  width: 16px;
+}
+.travel-profile {
+  width: min(450px, 94vw);
+  border: none;
+  padding: 0;
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.travel-profile::backdrop {
+  background: #14284d65;
+}
+.travel-profile header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.travel-profile .travel-symbol {
+  width: 42px;
+  height: 42px;
+}
+.travel-profile header button {
+  margin-left: auto;
+  color: var(--sub);
+}
+.travel-profile h2 {
+  font-size: 19px;
+}
+.travel-profile p {
+  line-height: 1.5;
+  color: #57677e;
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+.travel-profile header p {
+  margin-top: 2px;
+}
+.travel-profile fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.travel-profile .travel-fields,
+.travel-clear-note {
+  display: grid;
+  gap: 18px;
+  padding: 18px 22px;
+}
+.travel-profile legend,
+.travel-profile label {
+  font-weight: 650;
+  font-size: 15px;
+}
+.travel-profile legend {
+  margin-bottom: 9px;
+  padding: 0;
+}
+.travel-age {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.travel-profile input {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+  padding: 9px 4px;
+  background: #f7f9fc;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  width: 108px;
+}
+.travel-options {
+  display: flex;
+  gap: 8px;
+}
+.travel-options button {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 2px;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+.travel-options button[aria-pressed="true"] {
+  background: #edf4ff;
+  border-color: var(--blue);
+  color: #1b51c3;
+  box-shadow: inset 0 0 0 0.5px var(--blue);
+}
+.travel-profile .travel-options button:hover:not(:disabled) {
+  background: #e5efff;
+  color: #194caf;
+  border-color: #86acfe;
+}
+.travel-age small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--sub);
+}
+.travel-pace svg,
+.travel-notice svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.travel-profile .travel-pace,
+.travel-profile .travel-notice {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.travel-profile .travel-pace {
+  background: #eef4ff;
+  color: #214f9b;
+}
+.travel-profile .travel-notice {
+  font-size: 12px;
+  background: #f4f7fc;
+}
+.travel-profile p[role="alert"] {
+  padding: 0 20px 12px;
+  color: #9f401d;
+}
+.travel-profile footer {
+  padding: 14px 20px max(14px, env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 0;
+  gap: 9px;
+}
+.travel-profile footer button {
+  min-height: 43px;
+}
+.travel-profile footer .plain {
+  margin-right: auto;
+  color: var(--sub);
+  padding: 3px;
+}
+.travel-profile footer .primary {
+  min-width: 110px;
+}
+@media (max-width: 450px) {
+  .travel-profile .travel-fields {
+    padding: 14px 16px;
+    gap: 15px;
+  }
+  .travel-profile header,
+  .travel-profile footer {
+    padding: 14px 16px;
+  }
+  .travel-profile .travel-symbol {
+    width: 36px;
+    height: 36px;
+  }
+  .travel-profile footer .primary {
+    min-width: 94px;
+  }
+  .travel-profile footer button {
+    padding: 9px;
+  }
+  .t2-shell .travel-entry {
+    padding: 10px;
+    gap: 8px;
+  }
+}

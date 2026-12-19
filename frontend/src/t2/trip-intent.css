@@ -1,0 +1,130 @@
+.trip-fields {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.trip-intent {
+  margin: 15px 0 12px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.intent-heading,
+.intent-mode,
+.intent-list,
+.t2-new.t2-dialog .intent-mode label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.intent-heading {
+  height: 28px;
+  margin-bottom: 3px;
+}
+.intent-heading svg {
+  color: var(--blue);
+}
+.intent-heading strong {
+  font-size: 14px;
+}
+.trip-intent small {
+  font-size: 12px;
+  color: #596b85;
+}
+.intent-heading button {
+  margin-left: auto;
+  border: none;
+  font-size: 12px;
+  padding: 8px 0 8px 8px;
+  color: var(--blue);
+}
+.intent-compose {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 8px 9px 12px;
+  border-radius: 14px;
+  border: 1px solid #bccfed;
+  background: white;
+}
+.intent-compose:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #225de212;
+}
+.intent-compose textarea {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  outline: 0;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  resize: none;
+}
+.intent-compose textarea::placeholder {
+  color: #687992;
+}
+.intent-compose button,
+.intent-compose button:hover:not(:disabled) {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex-shrink: 0;
+  color: white;
+  border: 0;
+  background: var(--blue);
+}
+.intent-mode {
+  margin-top: 6px;
+}
+.t2-new.t2-dialog .intent-mode label {
+  color: #294879;
+  cursor: pointer;
+  margin: 0;
+  min-height: 28px;
+  flex-shrink: 0;
+}
+.intent-mode input {
+  margin: 0;
+  height: 16px;
+  width: 16px;
+}
+.trip-intent [role="status"]:not(:empty),
+.trip-intent [role="alert"] {
+  color: #284974;
+  margin-top: 6px;
+}
+.trip-intent [role="alert"] {
+  color: #91490c;
+}
+.intent-list {
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.intent-list button {
+  color: #1b50ad;
+  font-size: 12px;
+  font-weight: 550;
+  min-height: 34px;
+  background: #eef5ff;
+  border: 1px solid #d9e7ff;
+  border-radius: 18px;
+  padding: 5px 8px 5px 10px;
+  gap: 6px;
+}
+@media (pointer: coarse) {
+  .intent-compose textarea {
+    font-size: 16px;
+  }
+  .intent-compose button {
+    width: 44px;
+    height: 44px;
+  }
+  .intent-list button {
+    min-height: 40px;
+  }
+}
