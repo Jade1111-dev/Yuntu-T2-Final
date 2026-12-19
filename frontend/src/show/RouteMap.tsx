@@ -45,6 +45,7 @@ export function RouteMap({
         model={model}
         overlay={{ ...basic, traveler }}
         walking={walking}
+        frameLeg
         onPick={pick}
         focusPoint={inspect?.location}
       />

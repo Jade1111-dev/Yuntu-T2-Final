@@ -4,6 +4,8 @@ import fixtures from "./fixtures.json";
 import { life, type Crowd } from "./life.js";
 import type { WalkStep } from "./route";
 import { shopfronts } from "./shopfronts.js";
+import { airside } from "./airside";
+import { hall } from "./hall";
 import { solidVert, solidFrag, skyShaders, floorShaders } from "./lighting";
 
 // Collaboration model_T2@358ee06. All floors use local (east, up, south)
@@ -232,6 +234,8 @@ export function terminal(
     }),
   );
   scene.add(sky, floor);
+  const ramp = airside(scene);
+  const details = hall(scene);
   const actors = life(scene);
   const stores = shopfronts(scene, fixtures.spots, fixtures.pois);
   return {
@@ -260,6 +264,8 @@ export function terminal(
           cell.geometry.boundingBox!.distanceToPoint(camera.position) <
           (compact ? 145 : 215);
       }
+      ramp(level, camera);
+      details(level, camera);
       stores(level, camera, false);
       return actors(level, camera.position, time, step, crowd, serviceProgress);
     },

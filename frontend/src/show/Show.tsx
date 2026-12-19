@@ -41,7 +41,6 @@ import {
   START,
   switchTraffic,
   decision,
-  type Coffee as CoffeeMinutes,
   tick,
   choose,
   next,
@@ -49,7 +48,6 @@ import {
   jump,
   initial,
   clock,
-  gap,
   ended,
   isStop,
   CUTOFF,
@@ -58,7 +56,18 @@ import {
   type Leg,
 } from "./engine";
 import "./show.css";
-import { Explanation, Preparation, cafeTiming } from "../decision/Explanation";
+import { Wing } from "./FlightArt";
+import {
+  ArrivalResult,
+  FlightLine,
+  StartStory,
+  Timing,
+  Forecast,
+  Choices,
+  GateUpdate,
+  Rerouted,
+} from "./FlightBoard";
+import { Explanation, cafeTiming } from "../decision/Explanation";
 
 declare const __MAP_ONLY__: boolean;
 const chapters: [Phase, string][] = [
@@ -119,7 +128,7 @@ function App() {
   const position = along(f.stage, f.progress);
   const canRun = map || ready;
 
-  const { step, now, margin, eta } = f;
+  const { step, now, eta } = f;
   const chapter = isStop(s)
     ? 5
     : chapters.findIndex(([phase]) => phase === s.phase);
@@ -206,7 +215,7 @@ function App() {
   const done = s.phase === "boarded";
   const atGate = isStop(s) && !missed;
   const passage = s.phase === "walk" || s.phase === "approach";
-  const timedOut = margin <= 0;
+
   const delay = s.phase === "delay",
     changed = s.phase === "gate";
   const onSite = f.progress >= 1 && step.service_s > 0 && passage;
@@ -229,47 +238,32 @@ function App() {
           : changed
             ? Waypoints
             : icon(step);
-  const showTime = (g: number) =>
-    g === 0
-      ? "已截止"
-      : (g < 0 ? "晚 " : "余 ") +
-        Math.floor(Math.abs(g) / 60) +
-        "分" +
-        String(Math.abs(g) % 60).padStart(2, "0") +
-        "秒";
-  const title = initialView
-    ? "从 42 号门出发"
-    : changed
-      ? "登机口已变更"
-      : delay
-        ? "旅客临时停留"
-        : offer
-          ? "还来得及喝咖啡吗？"
-          : missed
-            ? "登机已截止"
-            : done
-              ? "已完成模拟登机"
-              : s.phase === "checked"
-                ? "登机牌核验通过"
-                : atGate
-                  ? "已到达 B155"
-                  : onSite
-                    ? step.kind === "shop"
-                      ? alarm?.packing
-                        ? "正在收拾行李"
-                        : "正在喝咖啡"
-                      : step.kind === "sec"
-                        ? "正在通过安检"
-                        : step.kind === "check"
-                          ? "正在办理值机"
-                          : step.to_floor
-                            ? "正在前往 " + step.to_floor + "F"
-                            : action(step)
-                    : action(step);
+  const title = missed
+    ? "登机已截止"
+    : done
+      ? "已完成模拟登机"
+      : s.phase === "checked"
+        ? "登机牌核验通过"
+        : atGate
+          ? "已到达 B155"
+          : onSite
+            ? step.kind === "shop"
+              ? alarm?.packing
+                ? "正在收拾行李"
+                : "正在喝咖啡"
+              : step.kind === "sec"
+                ? "正在通过安检"
+                : step.kind === "check"
+                  ? "正在办理值机"
+                  : step.to_floor
+                    ? "正在前往 " + step.to_floor + "F"
+                    : action(step)
+            : action(step);
+  const decisionTime = atGate ? Math.floor(f.switchAt + s.delay + s.wait) : now;
   const policy = useMemo(
-    () => decision(now, s),
+    () => decision(decisionTime, s),
     [
-      now,
+      decisionTime,
       s.traffic,
       s.preparation,
       s.closure,
@@ -278,45 +272,26 @@ function App() {
       Math.floor(s.wait),
     ],
   );
-  const recommendation = policy.rows.find((r) => r.minutes === policy.best);
-  const text = initialView
-    ? "旅客想在安检后喝 20 分钟咖啡，提前 10 分钟到口。当前预计时间按直达计算。"
-    : changed
-      ? recommendation?.minutes === 20
-        ? "已保留值机和安检进度。前往 4F 的 B155，现在仍可喝 20 分钟咖啡。"
-        : "值机和安检进度已保留。20 分钟咖啡会占用登机余量，建议缩短停留。"
-      : delay
-        ? "位置不变，时钟继续走。云途会重新计算到达登机口的时间。"
-        : offer
-          ? recommendation?.minutes === 20
-            ? "时间充足，可以保留 20 分钟咖啡。"
-            : recommendation?.minutes === 5
-              ? "改为 5 分钟，仍能留足 10 分钟登机余量。"
-              : recommendation
-                ? "建议直达，保留 10 分钟余量。"
-                : policy.rows[2].margin <= 0
-                  ? "直达也可能晚到，请联系航司。"
-                  : "建议直达，预计余量已不足 10 分钟。"
-          : missed
-            ? "未在截止前完成核验。请向航司工作人员出示航班信息，确认下一步安排。"
-            : done
-              ? "模拟行程结束，祝您旅途愉快。"
-              : s.phase === "checked"
-                ? "登机牌已核验，等待确认登机。"
-                : atGate
-                  ? "到达登机口后，请在此核验登机牌。"
-                  : onSite
-                    ? "剩余 " +
-                      duration(f.service) +
-                      " · " +
-                      step.floor +
-                      "F " +
-                      step.name
-                    : (step.to_floor ? "前往换层点 · " : "") +
-                      step.floor +
-                      "F · 沿引导线前进约 " +
-                      f.distance +
-                      " 米";
+  const text = missed
+    ? "未在截止前完成核验。请向航司工作人员出示航班信息，确认下一步安排。"
+    : done
+      ? "模拟行程结束，祝您旅途愉快。"
+      : s.phase === "checked"
+        ? "登机牌已核验，等待确认登机。"
+        : atGate
+          ? "到达登机口后，请在此核验登机牌。"
+          : onSite
+            ? "剩余 " +
+              duration(f.service) +
+              " · " +
+              step.floor +
+              "F " +
+              step.name
+            : (step.to_floor ? "前往换层点 · " : "") +
+              step.floor +
+              "F · 沿引导线前进约 " +
+              f.distance +
+              " 米";
   const label = missed
     ? "已过截止"
     : atGate
@@ -342,6 +317,7 @@ function App() {
     <main
       className="show"
       data-phase={s.phase}
+      data-intro={initialView}
       data-traffic={s.traffic}
       data-eta={eta}
       data-preparation={s.preparation}
@@ -354,17 +330,15 @@ function App() {
     >
       <header>
         <div className="brand">
-          <i>
-            <PlaneTakeoff size={22} />
-          </i>
-          Yuntu 云途
+          <Wing />
+          <span>云途</span>
+          <b>YUNTU</b>
         </div>
         <div className="airport">
-          广州白云 <b>T2</b>
+          广州白云国际机场 <b>T2</b>
         </div>
         <div className="mode">
-          <i />
-          终评演示
+          <i /> 终评演示
         </div>
         <Explanation
           gate={f.gate}
@@ -529,7 +503,7 @@ function App() {
                 <Current size={24} />
               </i>
               <div>
-                <small>{label}</small>
+                <small>{offer ? "原地停留" : label}</small>
                 <b>
                   {passage
                     ? onSite
@@ -543,7 +517,7 @@ function App() {
                           ? "B268 → B155"
                           : delay
                             ? "已停留 " + duration(now - f.switchAt)
-                            : "等待选择"}
+                            : "已停留 " + duration(s.delay)}
                 </b>
               </div>
               {passage && (
@@ -555,279 +529,179 @@ function App() {
             <small className="disclaimer">
               {map
                 ? "© OpenStreetMap contributors · 示意地图"
-                : "模拟行程 · 非现场导航"}
+                : "模拟航班与行程 · 仅供演示"}
             </small>
           </div>
         </section>
-        <aside ref={panel}>
-          <div className="ticket">
-            <div className="flight">
-              <PlaneTakeoff size={17} /> GM8306 <span>广州 → 上海</span>
-              <small>模拟航班</small>
-            </div>
-            <div className="ticketRow">
-              <div>
-                <small>登机口</small>
-                <b>
-                  {f.gate}
-                  <em>{f.gate === "B155" ? "4F" : "2F"}</em>
-                </b>
-              </div>
-              <div>
-                <small>
-                  {atGate
-                    ? "实际到口"
-                    : missed
-                      ? "当前时间"
-                      : offer
-                        ? "原计划到口"
-                        : "预计到口"}
-                </small>
-                <b>{clock(missed ? now : eta)}</b>
-              </div>
-              <div>
-                <small>登机截止</small>
-                <b>{clock(CUTOFF, true)}</b>
-              </div>
-            </div>
-            <div
-              className="margin"
-              data-level={
-                missed || timedOut
-                  ? "red"
-                  : margin < BUFFER
-                    ? "orange"
-                    : "green"
-              }
-            >
-              {missed || timedOut ? (
-                <TriangleAlert size={16} />
-              ) : (
-                <Clock3 size={16} />
-              )}
-              {missed
-                ? "已截止 · 尚未核验"
-                : (atGate ? "到口" : "预计") + gap(margin)}
-            </div>
-          </div>
-          <div className="show-progress" aria-label="行程进度">
-            <div>
-              <span>
-                <i /> Live · {f.stage.floor}
-              </span>
-              <span>
-                第 {f.live.stageIndex + 1} / {f.stages.length} 段
-              </span>
-            </div>
-            <progress
-              value={f.live.spent}
-              max={f.live.duration}
-              aria-label="已完成路程和办理时间"
-            />
-          </div>
-          <div className="brief">
-            <h1>
-              {title}
-              {countdown > 0 && (
-                <small className="auto-hint">{countdown} 秒后自动选择</small>
-              )}
-            </h1>
-            <p>
-              {text}
-              {s.phase === "walk" &&
-                alarm &&
-                !alarm.packing &&
-                (alarm.latest !== undefined
-                  ? " · 最晚 " +
-                    clock(alarm.latest) +
-                    (s.preparation ? " 开始收拾" : " 离开咖啡店")
-                  : " · 余量不足，建议尽快出发")}
-            </p>
-          </div>
+        <aside ref={panel} aria-label="行程决策">
+          <FlightLine gate={f.gate} />
           {offer ? (
-            <>
-              <Preparation
-                policy={policy}
-                value={s.preparation}
-                answer={(preparation) =>
-                  set((prev) => ({
-                    ...prev,
-                    preparation,
-                    auto: false,
-                    running: false,
-                  }))
-                }
-              />
-              <div className="offers">
-                {policy.rows.map((q) => (
-                  <button
-                    key={q.minutes}
-                    data-id={q.minutes}
-                    data-best={q.minutes === recommendation?.minutes}
-                    data-late={q.margin <= 0 || q.blocked}
-                    disabled={q.blocked}
-                    onClick={() =>
-                      set((prev) => choose(prev, q.minutes as CoffeeMinutes))
-                    }
-                  >
-                    <b>
-                      {q.minutes === 20
-                        ? "保留 20 分钟"
-                        : q.minutes === 5
-                          ? "改为 5 分钟"
-                          : "直达 B155"}
-                      {q.minutes === recommendation?.minutes && (
-                        <small>推荐</small>
-                      )}
-                    </b>
-                    <span>{clock(q.eta)}</span>
-                    <em>{q.blocked ? "出口关闭" : showTime(q.margin)}</em>
-                  </button>
-                ))}
-              </div>
-              <div className="wait-controls">
-                <small>模拟停留</small>
-                {[0, 15, 20, 30].map((n) => (
-                  <button
-                    key={n}
-                    aria-pressed={s.delay === n * 60}
-                    onClick={() => set((prev) => delayed(prev, n * 60))}
-                  >
-                    {n} 分
-                  </button>
-                ))}
-              </div>
-              <p className="note">
-                {countdown
-                  ? policy.ask
-                    ? "自动演示按可直接走计算，" + countdown + " 秒后出发。"
-                    : "自动演示将在 " + countdown + " 秒后采用推荐方案"
-                  : "点击方案继续。切换停留时长可复测同一位置。"}
-              </p>
-            </>
-          ) : changed || delay ? (
-            <div className="reroute">
-              <div>
-                <span>原登机口</span>
-                <b>B268 · 2F</b>
-              </div>
-              <ArrowRight />
-              <div>
-                <span>新登机口</span>
-                <b>B155 · 4F</b>
-              </div>
-            </div>
-          ) : isStop(s) ? (
-            <div className="outcome" data-missed={missed}>
-              {missed ? <TriangleAlert /> : <CircleCheck />}
-              <div>
-                <b>
-                  {missed
-                    ? "GM8306 · B155"
-                    : done
-                      ? "登机完成"
-                      : s.phase === "checked"
-                        ? "核验完成"
-                        : "登机口已抵达"}
-                </b>
-                <span>
-                  {missed
-                    ? "广州白云 T2 · 14:45 截止"
-                    : "咖啡停留 " +
-                      s.coffee +
-                      " 分钟" +
-                      (s.coffee && s.preparation ? "，收拾 3 分钟" : "") +
-                      " · " +
-                      clock(eta) +
-                      " 到口"}
-                </span>
-              </div>
-            </div>
+            <Choices
+              state={s}
+              policy={policy}
+              countdown={countdown}
+              answer={(preparation) =>
+                set((prev) => ({
+                  ...prev,
+                  preparation,
+                  auto: false,
+                  running: false,
+                }))
+              }
+              choose={(m) => set((prev) => choose(prev, m))}
+              wait={(seconds) => set((prev) => delayed(prev, seconds))}
+            />
           ) : (
-            <ol className="journey">
-              {future.map((leg, index) => {
-                const I = icon(leg);
-                return (
-                  <li key={index} data-active={!index}>
-                    <i>
-                      <I size={16} />
-                    </i>
-                    <span>{leg.name}</span>
-                    <small>
-                      {leg.floor}F
-                      {leg.to_floor
-                        ? " → " + leg.to_floor + "F"
-                        : leg.kind === "shop"
-                          ? " · " + s.coffee + " 分钟"
-                          : ""}
-                    </small>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {!offer && (
-            <div className="main-action">
+            <>
               {initialView ? (
-                <button className="cta" onClick={launch}>
-                  <Play fill="currentColor" />
-                  一键演示全程
-                </button>
-              ) : ended(s) ? (
-                <>
+                <StartStory />
+              ) : changed || delay ? (
+                <GateUpdate f={f} delay={delay} />
+              ) : (
+                <div className="brief">
+                  <div className="tracking">
+                    <span>
+                      <i />
+                      {atGate || missed ? "到口核验" : "实时导航"}
+                    </span>
+                    {!isStop(s) && (
+                      <span>
+                        第 {f.live.stageIndex + 1} / {f.stages.length} 段
+                      </span>
+                    )}
+                  </div>
+                  <h1>{title}</h1>
+                  <p>
+                    {text}
+                    {s.phase === "walk" &&
+                      alarm &&
+                      !alarm.packing &&
+                      (alarm.latest !== undefined
+                        ? " · 最晚 " +
+                          clock(alarm.latest) +
+                          (s.preparation ? " 开始收拾" : " 离开咖啡店")
+                        : " · 余量不足，建议尽快出发")}
+                  </p>
+                </div>
+              )}
+              <Timing
+                f={f}
+                initial={initialView}
+                atGate={atGate}
+                missed={missed}
+                comparing={(changed || delay) && s.coffee === 20}
+              />
+              {initialView ? (
+                <Forecast
+                  f={f}
+                  mode={s.traffic}
+                  change={(traffic) =>
+                    set((prev) => switchTraffic(prev, traffic))
+                  }
+                />
+              ) : changed || delay ? (
+                <Rerouted f={f} policy={policy} delay={delay} />
+              ) : isStop(s) ? (
+                <div className="outcome" data-missed={missed}>
+                  {missed ? <TriangleAlert /> : <CircleCheck />}
+                  {missed ? (
+                    <div>
+                      <b>GM8306 · B155</b>
+                      <span>广州白云 T2 · {clock(CUTOFF, true)} 截止</span>
+                    </div>
+                  ) : (
+                    <ArrivalResult state={s} f={f} policy={policy} />
+                  )}
+                </div>
+              ) : (
+                <ol className="journey">
+                  {future.map((leg, index) => {
+                    const I = icon(leg);
+                    return (
+                      <li key={index} data-active={!index}>
+                        <i>
+                          <I size={16} />
+                        </i>
+                        <span>{leg.name}</span>
+                        <small>
+                          {leg.floor}F
+                          {leg.to_floor
+                            ? " → " + leg.to_floor + "F"
+                            : leg.kind === "shop"
+                              ? " · " + s.coffee + " 分钟"
+                              : ""}
+                        </small>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <div className="main-action">
+                {initialView ? (
+                  <button className="cta" onClick={launch}>
+                    <Play fill="currentColor" />
+                    一键演示全程{" "}
+                    <ChevronRight
+                      className="start-chevron"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : ended(s) ? (
+                  <>
+                    <button
+                      className="cta"
+                      onClick={() =>
+                        set((prev) => delayed(jump(prev, "choice"), prev.delay))
+                      }
+                    >
+                      <Coffee />
+                      回到咖啡选择
+                    </button>
+                    <button className="ghost" onClick={launch}>
+                      重播全程
+                    </button>
+                  </>
+                ) : atGate ? (
+                  <button className="cta" onClick={skip}>
+                    {s.phase === "checked" ? (
+                      <>
+                        <PlaneTakeoff />
+                        确认登机
+                      </>
+                    ) : (
+                      <>
+                        <ScanLine />
+                        模拟扫描登机牌
+                      </>
+                    )}
+                  </button>
+                ) : changed ? (
                   <button
                     className="cta"
-                    onClick={() =>
-                      set((prev) => delayed(jump(prev, "choice"), prev.delay))
-                    }
+                    onClick={() => set((prev) => delayed(prev, 900))}
                   >
-                    <Coffee />
-                    回到咖啡选择
+                    <Timer />
+                    模拟多停 15 分钟
                   </button>
-                  <button className="ghost" onClick={launch}>
-                    重播全程
+                ) : delay ? (
+                  <button className="cta" onClick={skip}>
+                    查看三种方案
+                    <ArrowRight />
                   </button>
-                </>
-              ) : atGate ? (
-                <button className="cta" onClick={skip}>
-                  {s.phase === "checked" ? (
-                    <>
-                      <PlaneTakeoff />
-                      确认登机
-                    </>
-                  ) : (
-                    <>
-                      <ScanLine />
-                      模拟扫描登机牌
-                    </>
-                  )}
-                </button>
-              ) : changed ? (
-                <button
-                  className="cta"
-                  onClick={() => set((prev) => delayed(prev, 900))}
-                >
-                  <Timer />
-                  模拟多停 15 分钟
-                </button>
-              ) : delay ? (
-                <button className="cta" onClick={skip}>
-                  查看三种方案
-                  <ArrowRight />
-                </button>
-              ) : s.phase === "approach" ? (
-                <button className="ghost" onClick={() => goto("gate")}>
-                  <Waypoints />
-                  快进至换口
-                  <ChevronRight />
-                </button>
-              ) : (
-                <button className="ghost" onClick={skip}>
-                  <SkipForward />
-                  快进至下一站
-                </button>
-              )}
-            </div>
+                ) : s.phase === "approach" ? (
+                  <button className="ghost" onClick={() => goto("gate")}>
+                    <Waypoints />
+                    快进至换口
+                    <ChevronRight />
+                  </button>
+                ) : (
+                  <button className="ghost" onClick={skip}>
+                    <SkipForward />
+                    快进至下一站
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </aside>
       </div>
@@ -866,10 +740,11 @@ function App() {
                 chapter === i ? "active" : chapter > i ? "past" : "next"
               }
               aria-current={chapter === i ? "step" : undefined}
+              aria-label={name}
               title={"跳至" + name + "（" + (i + 1) + "）"}
             >
               <i>{chapter > i ? <Check size={14} /> : i + 1}</i>
-              {name}
+              <span>{name}</span>
             </button>
           ))}
         </nav>
@@ -883,7 +758,11 @@ function App() {
           重播全程
         </button>
       </footer>
-      <dialog ref={details} onCancel={() => openInfo(false)}>
+      <dialog
+        className="show-info"
+        ref={details}
+        onCancel={() => openInfo(false)}
+      >
         <button
           className="close"
           onClick={() => {
@@ -900,7 +779,7 @@ function App() {
           {!__MAP_ONLY__ && !failed && "3D 第一人称还可调整人流密度。"}
         </p>
         <p>
-          点击“一键演示全程”，自动完成值机、安检、换口、咖啡选择和登机。演示会压缩步行与办理时间。选择下方节点可以暂停并从该处操作。
+          点击「一键演示全程」，自动完成值机、安检、换口、咖啡选择和登机。演示会压缩步行与办理时间。选择下方节点可以暂停并从该处操作。
         </p>
         <p>
           模拟航班截止时间为 14:45。推荐方案先保证预留 10

@@ -44,7 +44,7 @@ for (const step of legs) {
   const end = walk.pose(1);
   near(angle(end.yaw - step.yaw), 0);
   let covered = 0;
-  // At every vertex the traveller and gold line must meet, including after
+  // At every vertex the traveller and route ribbon must meet, including after
   // near-collinear short segments and the final turn toward a boarding sign.
   for (let i = 0; i < step.path_xy.length; i++) {
     if (i) covered += distance(step.path_xy[i], step.path_xy[i - 1]);

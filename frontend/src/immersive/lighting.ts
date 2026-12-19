@@ -1,5 +1,6 @@
-// Material shaders from RBCC 4770b7d, frontend/src/walk/optics.js.
-// The shader uses the original model’s local coordinates and display atlas.
+// Adapted from RBCC 4770b7d, frontend/src/walk/optics.js.
+// The T2 atlas and geometry use the model's local (east, up, south) axes.
+// Work in linear light throughout, including the planar reflection render.
 const common = `
 uniform float day,clock,pulse,deck;
 uniform vec3 sky;
@@ -8,17 +9,51 @@ float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
 }
 float shade(vec2 p){return texture2D(ao,vec2((p.x+550.)*3.6/4096.,1.-(p.y+370.)*3.6/4096.)).r;}
-float hall(vec2 p){return float(deck==3.)*smoothstep(12.,23.,p.y)*(1.-smoothstep(230.,243.,abs(p.x)))*(1.-smoothstep(167.,182.,p.y));}
-float pool(vec2 p){
- vec2 r=vec2(sin(p.x*.45),cos(p.y*.524));return pow(max(0.,1.-.53*dot(r,r)),2.);
+// Soft highlight rolloff keeps blue/white signs and polished stone in gamut.
+vec3 shoulder(vec3 c){
+ vec3 hot=max(c-.68,vec3(0.));
+ return min(c,vec3(.68))+.32*hot/(hot+.32);
+}
+float hall(vec2 p){
+ return float(deck==3.)*smoothstep(12.,23.,p.y)*(1.-smoothstep(230.,243.,abs(p.x)))*(1.-smoothstep(167.,182.,p.y));
+}
+// Project sunlight through the curtain wall at the departures kerb and
+// the east-facing faces of the two piers. No extra shadow-map pass.
+const vec3 sunRay=vec3(1.10,1.,.83);
+float daylight(vec3 q,float footprint){
+ vec2 pane=vec2(0.);
+ float height=8.;
+ float wall=0.;
+ if(deck==3.){
+  float reach=(167.-q.z)/sunRay.z;
+  pane=vec2(q.x+reach*sunRay.x+153.,q.y+reach);
+  height=21.5;
+  wall=(1.-smoothstep(232.,238.,abs(pane.x-153.)))*step(0.,reach);
+ }else if(deck==2.){
+  float reach=(-224.-q.x)/sunRay.x;
+  pane=vec2(q.z+reach*sunRay.z+95.,q.y+reach);
+  wall=(1.-smoothstep(23.,30.,abs(pane.x-5.)))*step(0.,reach);
+ }else if(deck==4.){
+  vec2 facade=vec2(1.,.543);
+  float reach=(252.25-dot(q.xz,facade))/dot(sunRay.xz,facade);
+  pane=vec2((q.z+reach*sunRay.z+157.)*1.138,q.y+reach);
+  wall=(1.-smoothstep(32.,38.,abs(pane.x)))*step(0.,reach);
+ }
+ if(wall==0.) return 0.;
+ float blur=min(.62,.052+.007*max(0.,pane.y)+.32*footprint);
+ vec2 edges=abs(fract(pane/vec2(4.2,4.)+.5)-.5)*vec2(4.2,4.);
+ float frame=smoothstep(.09-blur,.09+blur,edges.x)*smoothstep(.062-blur,.062+blur,edges.y);
+ return day*wall*(1.-smoothstep(height-.6,height+.35,pane.y))*(.15+.85*frame);
 }
 vec3 lighting(vec2 p){
- float k=hall(p);
- float side=smoothstep(127.,165.,p.y)*k;
- vec3 panels=vec3(.24,.20,.16)*pool(p)+.095*sin(p.x*.145+p.y*.04);
- vec3 base=mix(vec3(.56,.69,.88),vec3(.99,.882,.69),.52+.31*cos(p.x*.18));
- base+=vec3(-.18,.12,.39)*side;
- return (base+panels)*(.85+day*.45)+day*side*vec3(.65,.69,.75);
+ float lobby=hall(p);
+ vec2 r=vec2(sin(p.x*.45),cos(p.y*.524));
+ float pool=max(0.,1.-.49*dot(r,r));
+ float lamps=pool*pool;
+ vec3 wash=mix(vec3(.56,.68,.82),vec3(.92,.85,.78),.39+.22*cos(p.x*.18));
+ wash+=vec3(.18,.14,.088)*lamps+.032*sin(p.x*.145+p.y*.04);
+ wash+=vec3(.02,.075,.15)*lobby*smoothstep(119.,164.,p.y);
+ return wash*(.62+day*.53);
 }
 `;
 export const solidVert = `
@@ -36,49 +71,62 @@ export const solidFrag =
 varying vec4 col;varying vec3 P,N;varying vec2 V;
 uniform sampler2D atlas;
 void main(){
- vec3 q=P-cameraPosition;float d=length(q);vec3 view=-q/d;vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+ vec3 q=P-cameraPosition;float d=max(.001,length(q));
+ vec3 view=-q/d;vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
  float t=col.w;vec3 al=col.rgb;vec3 c=al;float alpha=1.;
- float up=n.y;
- float f=pow(1.-max(0.,dot(view,n)),4.);
+ float rim=1.-max(0.,dot(view,n));float fresnel=rim*rim*rim*rim;
  vec3 r=reflect(-view,n);vec2 p=P.xz;
- float hz=hall(p);
+ vec3 span=fwidth(P);
+ float footprint=max(span.y,max(span.x,span.z));
  if(t<.5||abs(t-2.)<.4||abs(t-3.)<.4||abs(t-4.)<.4){
+  bool metal=abs(t-2.)<.45;
+  bool roof=abs(t-4.)<.45;
   if(t>2.5&&t<3.5){
-   vec2 uv=vec2(P.x+P.z,P.y);al*=.92+.055*sin(uv.y*218.+2.5*sin(uv.x*3.4))+.11*hash(floor(uv*vec2(8.,147.)));
+   vec2 wood=vec2(P.x+P.z,P.y+abs(n.y)*P.z);
+   float grain=sin(wood.y*101.+1.8*sin(wood.x*1.64)+.74*sin(wood.x*4.3));
+   al*=.98+.046*grain*(1.-smoothstep(.008,.045,footprint))+.045*sin(wood.y*16.+sin(wood.x*.7));
   }
-  if(t>3.5){
-   float rib=smoothstep(.015,.025,abs(fract(P.z*3.)-.5));
-   al*=.73+.27*rib;
-   al*=.82+.17*cos(P.z*1.047);
+  if(roof){
+   float ribDist=abs(fract(P.z*3.)-.5);
+   float aa=clamp(1.5*span.z,.005,.41);
+   float rib=(1.-smoothstep(.022-aa,.022+aa,ribDist))*(1.-smoothstep(.065,.25,span.z));
+   al*=(1.-.36*rib)*(.90+.10*cos(P.z*1.0472));
   }
   vec3 L=lighting(p);
-  float contact=mix(shade(p),1.,smoothstep(0.,1.58,P.y));
-  float hemi=.53+.28*up+.22*max(dot(n,normalize(vec3(.7,1.,.4))),0.)+.075*n.z;
-  hemi+=.28*smoothstep(6.,25.,P.y);
-  vec3 cool=vec3(.21,.32,.53);
-  vec3 spec=mix(cool,vec3(.94,.83,.71),.62+.4*sin(r.x*6.))*(.32+.31*r.y);
-  float win=pow(max(0.,1.-abs(r.y-.12)),10.);
-  spec+=win*(.25+.74*smoothstep(-.55,-.48,sin(33.*r.x+12.*r.z+P.x*.2)))*vec3(.6,.76,1.);
-  spec+=pow(max(0.,dot(r,normalize(vec3(.47,.83,-.2)))),42.)*1.2;
-  c=al*L*hemi*contact+spec*(.017+.13*f)*contact;
-  if(abs(t-2.)<.45)c=mix(c,spec*al*(.6+f),.59);
-  c+=vec3(.1,.24,.45)*smoothstep(145.,167.,p.y)*hz*al;
-  float weight=exp(-.12*abs(P.y-4.1))*float(hz>.1&&p.y<128.&&p.y>62.&&abs(mod(p.x+17.5,35.)-17.5)<6.);
-  c+=al*vec3(.61,.49,.33)*weight;
+  float contact=mix(shade(p),1.,smoothstep(.0,1.58,P.y));
+  float sun=max(0.,dot(n,normalize(sunRay)));
+  vec3 hemi=mix(vec3(.47,.49,.52),vec3(1.05,1.05,1.04),.5+.5*n.y);
+  hemi+=.20*sun+.17*smoothstep(6.,25.,P.y);
+  vec3 direct=daylight(P,footprint)*sun*vec3(.8,.64,.42);
+  float trim=abs(mod(p.x+17.5,35.)-17.5);
+  float desks=hall(p)*smoothstep(61.,65.,p.y)*(1.-smoothstep(126.,131.,p.y))*(1.-smoothstep(5.,7.,trim));
+  L+=vec3(.78,.53,.3)*desks*exp(-.18*abs(P.y-4.1));
+  vec3 ambient=al*L*hemi;
+  if(roof) ambient+=vec3(.017,.025,.046)+al*vec3(.048,.047,.053);
+  // Broad studio-like skylight reflection on brushed metal, with a
+  // narrower reflection of the window bays at grazing angles.
+  float band=1.-smoothstep(.02,.36,abs(r.y-.14));
+  float bay=smoothstep(-.76,-.33,sin(20.*r.x+17.*r.z+P.x*.21));
+  vec3 env=mix(vec3(.046,.074,.14),vec3(.43,.62,.87),smoothstep(-.52,.54,r.y));
+  env+=band*vec3(.62,.78,1.)*(.28+.72*bay);
+  env+=vec3(1.,.89,.70)*pow(max(0.,dot(r,normalize(sunRay))),32.)*.84;
+  vec3 diffuse=ambient+al*direct;
+  c=diffuse+env*(.011+.104*fresnel);
+  if(metal) c=mix(diffuse,env*(al+.05),.48+.43*fresnel);
+  c=shoulder(c*contact);
  }else if(abs(t-1.)<.45){
-   c=texture2D(atlas,V).rgb*1.28+vec3(.002,.003,.004);
+  c=texture2D(atlas,V).rgb*1.21+vec3(.002,.003,.004);
  }else if(t>6.5){
-   c=al*(pulse>0.?2.7:.085);
+  c=al*(pulse>0.?2.7:.085);
  }else if(t>5.5){
-   vec2 uv=vec2(P.x+P.z,P.y);
-   vec2 row=uv*vec2(85.,4.5);
-   row.y+=clock*(2.+6.*hash(vec2(floor(row.x),1.)));
-   float rain=(step(.977,hash(floor(row)))*smoothstep(.95,.18,fract(row.y))+.19*step(.96,hash(floor(uv*vec2(174.,174.)))))*(1.-day);
-   c=vec3(.12,.23,.42)+vec3(.65,.73,.98)*pow(max(0.,cos(r.y*36.)),76.)+rain*.29;
-   alpha=.105+.34*f+.28*rain;
- }else{c=al*(t>4.5?3.4:1.);}
- float haze=1.-exp(-.0038*max(d-7.,0.));c=mix(c,sky,haze);
- gl_FragColor=vec4(c,alpha);
+  // A broad blue tint leaves the apron legible through both faces of a pane.
+  float reflectedLight=pow(max(0.,cos(r.y*24.)),44.)*(1.-smoothstep(.05,.38,footprint));
+  c=mix(vec3(.052,.15,.255),vec3(.23,.45,.72),smoothstep(-.42,.63,r.y));
+  c+=reflectedLight*vec3(.32,.38,.43);
+  alpha=.056+.38*fresnel+reflectedLight*.045;
+ }else{c=al*1.95;}
+ float haze=1.-exp(-.0026*max(d-12.,0.));
+ gl_FragColor=vec4(mix(c,sky,haze),alpha);
  #include <colorspace_fragment>
 }`;
 
@@ -91,29 +139,40 @@ export const floorShaders = {
  uniform sampler2D tDiffuse;varying vec4 vUv;varying vec3 P;
  void main(){
  vec2 p=P.xz;vec3 view=cameraPosition-P;float d=length(view);
- float noise=hash(floor(p*157.));
- vec2 u=fract(p/1.2);u=min(u,1.-u);
- float edge=min(u.x,u.y);
- float tile=hash(floor(p/1.2));
- vec2 c=vUv.xy/vUv.w;
- float fade=1.-smoothstep(7.,56.,d);
- c+=vec2((noise-.5)*.001,(tile-.5)*.002+(noise-.5)*.0025);
- vec2 z=vec2(.0007,.0015+fade*.001);
- vec3 ref=texture2D(tDiffuse,c).rgb*.38;
- ref+=.155*(texture2D(tDiffuse,c+z).rgb+texture2D(tDiffuse,c-z).rgb+texture2D(tDiffuse,c+z*vec2(1.,-1.)).rgb+texture2D(tDiffuse,c-z*vec2(1.,-1.)).rgb);
+ vec2 surface=fwidth(p);
+ float footprint=max(surface.x,surface.y);
+ vec2 st=p/1.2;
+ vec2 edge=abs(fract(st+.5)-.5);
+ vec2 aa=max(vec2(.0001),surface/2.4);
+ // Integrate a 6 mm grout line over the pixel footprint instead of
+ // sampling subpixel seams in the distance.
+ vec2 joint=clamp((.0025+aa-edge)/(2.*aa),vec2(0.),min(vec2(1.),.0025/aa));
+ float seam=max(joint.x,joint.y);
+ float tile=hash(floor(st))-.5;
+ float fade=1.-smoothstep(5.,38.,d);
  float trim=abs(mod(p.x+17.5,35.)-17.5);
- float line=1.-smoothstep(.08,.11,abs(trim-14.5));
- line=max(line,1.-smoothstep(.02,.04,abs(trim-14.25)));
- vec3 base=mix(vec3(.247,.249,.257),vec3(.052,.068,.095),line);
- base*=.89+tile*.125+fade*(noise-.5)*.28;
- base*=1.-.42*fade*(1.-smoothstep(.001,.009+fwidth(edge)*.3,edge));
+ float width=clamp(surface.x*.5,.001,.26);
+ float inlay=(1.-smoothstep(.096-width,.096+width,abs(trim-14.5)))*min(1.,.096/width);
+ float brass=(1.-smoothstep(.023-width,.023+width,abs(trim-14.25)))*min(1.,.023/width);
+ vec3 base=mix(vec3(.26,.285,.325),vec3(.031,.055,.097),inlay);
+ base=mix(base,vec3(.43,.315,.156),brass);
+ float cloud=sin(p.x*3.4+p.y*2.1+sin(6.*p.y));
+ base*=1.+fade*(tile*.076+cloud*.012);
+ vec2 uv=vUv.xy/vUv.w;
+ // Fixed world-space tiles, no per-pixel UV jitter. A five-tap rough
+ // reflection filter broadens the highlights towards the horizon.
+ vec2 z=vec2(1.12,.94)/vec2(textureSize(tDiffuse,0))*(1.42-.53*fade);
+ vec3 ref=texture2D(tDiffuse,uv).rgb*.28;
+ ref+=.18*(texture2D(tDiffuse,uv+z).rgb+texture2D(tDiffuse,uv-z).rgb+
+            texture2D(tDiffuse,uv+z*vec2(1.,-1.)).rgb+texture2D(tDiffuse,uv-z*vec2(1.,-1.)).rgb);
  float ao1=shade(p);
- float fv=pow(1.-abs(normalize(view).y),3.);
- vec3 diffuse=base*lighting(p)*(.84+.42*day);
- vec3 outp=diffuse*ao1*ao1+ref*(.178+.27*fv)*(.56+.44*ao1);
- float glow=exp(-dot((p-vec2(0.,36.))/vec2(23.,12.),(p-vec2(0.,36.))/vec2(23.,12.)));
- outp+=vec3(.0,.13,.29)*glow*pulse*hall(p);
- gl_FragColor=vec4(mix(outp,sky,1.-exp(-.0045*max(d-14.,0.))),1.);
+ float fv=1.-clamp(view.y/d,.0,1.);
+ float gloss=.106+.265*fv*fv*fv;
+ float sun=daylight(P,footprint);
+ vec3 diffuse=base*(lighting(p)+sun*vec3(.68,.52,.31));
+ vec3 outp=diffuse*ao1*ao1*(1.-gloss*.62)+shoulder(ref)*gloss*(.38+.62*ao1);
+ outp*=1.-.31*seam;
+ gl_FragColor=vec4(mix(shoulder(outp),sky,1.-exp(-.0032*max(d-14.,0.))),1.);
  #include <colorspace_fragment>
  }`,
 };
@@ -122,19 +181,13 @@ export const skyShaders = {
   fragmentShader:
     common +
     `varying vec3 r;
- void main(){vec3 v=normalize(r);float t=clamp(v.y*3.,0.,1.);
- vec3 b=mix(vec3(.074,.167,.32),vec3(.003,.011,.045),sqrt(t));
- b=mix(b,mix(vec3(2.,2.,1.8),vec3(.27,.63,1.24),sqrt(t)),day);
- vec2 u=v.xz/max(.006,-v.y);
- if(v.y<0.){
-  b=mix(vec3(.007,.017,.044),vec3(.31,.4,.49),day)+.025*hash(floor(u*120.));
-  float w=fract(u.x*.19);float h=fract(u.y*.18);
-  b+=step(.981,w)*smoothstep(.79,.97,h)*vec3(.93,.61,.23);
- }
- if(abs(v.y)<.063){
-  vec2 id=vec2(atan(v.x,v.z)*340.,v.y*400.);
-  b+=step(.86,hash(floor(id)))*smoothstep(.34,.0,length(fract(id)-.5))*mix(vec3(2.1,1.3,.56),vec3(.65,1.4,2.),hash(floor(id)*3.))*(1.-day);
- }
+ void main(){
+ vec3 v=normalize(r);
+ float t=sqrt(clamp(v.y*2.25,0.,1.));
+ vec3 b=mix(vec3(.80,.925,1.08),vec3(.086,.411,.905),t);
+ float sun=pow(max(0.,dot(v,normalize(sunRay))),12.);
+ b+=vec3(.56,.41,.23)*sun;
+ b=mix(b,vec3(.245,.327,.418),1.-smoothstep(-.035,.0,v.y));
  gl_FragColor=vec4(b,1.);
  #include <colorspace_fragment>
  }`,

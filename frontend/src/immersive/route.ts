@@ -46,7 +46,7 @@ export function route(step: WalkStep) {
       [len, 1],
       [len, -1],
     ]) {
-      xyz.push(x + s * dx - r * 0.35 * dz, 0.052, z + s * dz + r * 0.35 * dx);
+      xyz.push(x + s * dx - r * 0.76 * dz, 0.052, z + s * dz + r * 0.76 * dx);
       uv.push(r, s + length);
     }
     length += len;
@@ -98,7 +98,7 @@ export function guide(scene: T.Object3D) {
     transparent: true,
     depthWrite: false,
     forceSinglePass: true,
-    uniforms: { travelled: { value: 0 } },
+    uniforms: { travelled: { value: 0 }, reach: { value: 0 } },
     vertexShader: `
       varying vec2 lane;
       void main() {
@@ -107,19 +107,28 @@ export function guide(scene: T.Object3D) {
       }`,
     fragmentShader: `
       varying vec2 lane;
-      uniform float travelled;
+      uniform float travelled, reach;
       void main(){
         float ahead=lane.y-travelled;
         if(ahead<0.) discard;
         float crossTrack=abs(lane.x);
-        float phase=mod(lane.y+.42*crossTrack,3.1);
-        float arrow=(1.-smoothstep(.15,.26,abs(phase-1.2)));
-        float bar=.24+arrow*.57;
-        float a=max(fwidth(crossTrack),.012);
-        float weight=1.-smoothstep(bar-.08-a,bar-.08+a,crossTrack);
-        float edge=1.-smoothstep(bar-a,bar+a,crossTrack);
-        float alpha=(.77*edge+.23*weight)*(1.-smoothstep(24.,68.,ahead));
-        vec3 color=mix(vec3(.032,.055,.11),vec3(1.,.61,.036),weight);
+        // Soft light spill, crisp rails and projected arrows share true metres.
+        float w=max(.006,fwidth(crossTrack));
+        float line=1.-smoothstep(.58-w,.58+w,crossTrack);
+        float rail=1.-smoothstep(.018,.028+w,abs(crossTrack-.57));
+        float glow=exp(-8.*abs(crossTrack-.56));
+        float cycle=lane.y+crossTrack*1.11;
+        float phase=abs(mod(cycle+.3,2.9)-1.45);
+        float a=min(.32,max(fwidth(cycle),.006));
+        float mark=(1.-smoothstep(.145-a,.155+a,phase))*
+          (1.-smoothstep(.39-w,.39+w,crossTrack))*(1.-smoothstep(13.,32.,ahead));
+        float alpha=clamp(.81*line+.36*glow+.75*rail+.4*mark,0.,1.)*(1.-smoothstep(30.,70.,ahead));
+        // The projected light feathers out in a chevron at each waypoint.
+        float tip=reach-lane.y-.52*crossTrack;
+        alpha*=smoothstep(0.,.55,tip);
+        vec3 color=mix(vec3(.001,.145,.34),vec3(.003,.47,.57),crossTrack);
+        color=mix(color,vec3(.09,1.,.93),clamp(rail+.42*glow,0.,1.));
+        color=mix(color,vec3(.97,1.,1.),mark);
         gl_FragColor=vec4(color,alpha);
         #include <colorspace_fragment>
       }`,
@@ -131,6 +140,7 @@ export function guide(scene: T.Object3D) {
     set(shape: ReturnType<typeof route>) {
       ribbon.geometry.dispose();
       ribbon.geometry = shape.geometry;
+      material.uniforms.reach.value = shape.length;
       ribbon.visible = shape.length > 0;
     },
     advance(s: number) {

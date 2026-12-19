@@ -24,6 +24,7 @@ type Props = {
   onPick: (id: string) => void;
   focusPoint?: number[];
   walking?: boolean;
+  frameLeg?: boolean;
 };
 type Camera = { x: number; z: number; zoom: number };
 type MapPin = Pin & { kind?: Kind; below?: boolean };
@@ -1090,7 +1091,7 @@ function place(
   }
 }
 
-export function FloorMap({ floor, model, overlay, onPick, focusPoint, walking }: Props) {
+export function FloorMap({ floor, model, overlay, onPick, focusPoint, walking, frameLeg }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const shape = useMemo(() => geometry(floor), [floor]);
   const [[width, height], resize] = useState<P>([0, 0]);
@@ -1157,10 +1158,25 @@ export function FloorMap({ floor, model, overlay, onPick, focusPoint, walking }:
     move(shape.fit);
     return () => cancelAnimationFrame(frame.current);
   }, [shape, move]);
+  // A whole terminal shrinks to a few pixels on a short story panel. Keep
+  // the current leg visible there. The full-floor control still fits the plate.
+  const leg = frameLeg && height < 425 && fx == null ? overlay.highlighted : undefined;
+  const legCamera = useMemo(() => {
+    if (!leg?.length || !width || !height) return;
+    const xs = leg.map((p) => p[0]), zs = leg.map((p) => p[2]);
+    const x = Math.min(...xs), z = Math.min(...zs);
+    const dx = Math.max(...xs) - x, dz = Math.max(...zs) - z;
+    const detail = Math.min(5, (width - 88) / Math.max(1, dx), Math.max(40, height - 132) / Math.max(1, dz));
+    return { x: x + dx / 2, z: z + dz / 2, zoom: clamp(detail / fitScale, 1, maxZoom) };
+  }, [leg, width, height, fitScale]);
   useLayoutEffect(() => {
-    // Restore the overview on play so that a previous POI zoom cannot hide the traveler.
-    if (walking) move(shape.fit, true);
-  }, [walking, shape, move]);
+    if (!frameLeg) return;
+    move(legCamera ?? shape.fit);
+  }, [frameLeg, legCamera, shape, move]);
+  useLayoutEffect(() => {
+    // Restore the route on play so that a previous POI zoom cannot hide the traveler.
+    if (walking) move(legCamera ?? shape.fit, true);
+  }, [walking, shape, move, legCamera]);
   useLayoutEffect(() => {
     if (fx != null && fz != null && width) {
       const desk = floor === "3F" && Math.abs(fx) <= 124 && fz >= 20 && fz <= 58;
